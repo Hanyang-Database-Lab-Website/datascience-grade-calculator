@@ -1,0 +1,1832 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>데이터사이언스 성적 조회</title>
+  <style>
+    :root {
+      color-scheme: light;
+      --bg: #f5f7fa;
+      --panel: #ffffff;
+      --ink: #152033;
+      --muted: #64748b;
+      --line: #d8dee8;
+      --accent: #1f6feb;
+      --accent-dark: #1558c7;
+      --soft: #eef5ff;
+      --good: #13795b;
+      --warn: #b45309;
+      --shadow: 0 16px 45px rgba(21, 32, 51, 0.09);
+      --pbl1: #1f6feb;
+      --pbl2: #7c3aed;
+      --exam: #b45309;
+      --attendance: #13795b;
+      --summary: #475569;
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    body {
+      margin: 0;
+      min-height: 100vh;
+      font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      background:
+        linear-gradient(180deg, #edf3fb 0, var(--bg) 260px),
+        var(--bg);
+      color: var(--ink);
+    }
+
+    main {
+      width: min(960px, calc(100% - 32px));
+      margin: 0 auto;
+      padding: 42px 0 56px;
+    }
+
+    .topbar {
+      display: flex;
+      align-items: end;
+      justify-content: space-between;
+      gap: 18px;
+      margin-bottom: 22px;
+    }
+
+    h1 {
+      margin: 0 0 8px;
+      font-size: clamp(26px, 4vw, 38px);
+      line-height: 1.15;
+      letter-spacing: 0;
+    }
+
+    .subtitle {
+      margin: 0;
+      color: var(--muted);
+      font-size: 15px;
+    }
+
+    .count {
+      flex: 0 0 auto;
+      padding: 8px 10px;
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      color: var(--muted);
+      background: rgba(255, 255, 255, 0.7);
+      font-size: 13px;
+    }
+
+    .top-actions {
+      display: flex;
+      align-items: center;
+      justify-content: end;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .page-link {
+      display: inline-flex;
+      align-items: center;
+      min-height: 36px;
+      padding: 0 12px;
+      border: 1px solid #cbd5e1;
+      border-radius: 8px;
+      background: #fff;
+      color: #334155;
+      font-size: 13px;
+      font-weight: 800;
+      text-decoration: none;
+    }
+
+    .page-link:hover {
+      border-color: var(--accent);
+      color: var(--accent-dark);
+    }
+
+    .lookup {
+      display: grid;
+      grid-template-columns: minmax(140px, 180px) minmax(220px, 1fr) auto auto;
+      align-items: end;
+      gap: 10px;
+      padding: 18px;
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      background: var(--panel);
+      box-shadow: var(--shadow);
+    }
+
+    .field {
+      min-width: 0;
+    }
+
+    label {
+      display: block;
+      margin-bottom: 7px;
+      color: var(--muted);
+      font-size: 13px;
+      font-weight: 650;
+    }
+
+    select {
+      width: 100%;
+      min-height: 48px;
+      border: 1px solid #cbd5e1;
+      border-radius: 8px;
+      padding: 0 14px;
+      color: var(--ink);
+      background: #fff;
+      font-size: 16px;
+      outline: none;
+    }
+
+    select:focus {
+      border-color: var(--accent);
+      box-shadow: 0 0 0 3px rgba(31, 111, 235, 0.16);
+    }
+
+    button {
+      min-height: 48px;
+      border: 1px solid transparent;
+      border-radius: 8px;
+      padding: 0 18px;
+      font: inherit;
+      font-weight: 750;
+      cursor: pointer;
+    }
+
+    .primary {
+      background: var(--accent);
+      color: #fff;
+    }
+
+    .primary:hover {
+      background: var(--accent-dark);
+    }
+
+    .secondary {
+      border-color: #cbd5e1;
+      background: #fff;
+      color: #334155;
+    }
+
+    .secondary:hover {
+      background: #f8fafc;
+    }
+
+    .message {
+      margin: 14px 0 0;
+      min-height: 24px;
+      color: var(--muted);
+      font-size: 14px;
+    }
+
+    .message.error {
+      color: #b91c1c;
+      font-weight: 650;
+    }
+
+    .result {
+      display: none;
+      margin-top: 22px;
+    }
+
+    .result.visible {
+      display: block;
+    }
+
+    .floating-student-bar {
+      position: fixed;
+      top: 50%;
+      left: clamp(18px, calc((100vw - 960px) / 4 - 100px), 180px);
+      z-index: 50;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 14px;
+      width: 200px;
+      min-height: 160px;
+      padding: 16px;
+      border: 1px solid rgba(203, 213, 225, 0.96);
+      border-radius: 8px;
+      background: rgba(255, 255, 255, 0.95);
+      box-shadow: 0 16px 40px rgba(21, 32, 51, 0.16);
+      backdrop-filter: blur(10px);
+      opacity: 0;
+      pointer-events: none;
+      transform: translate(-24px, -50%);
+      transition: opacity 160ms ease, transform 160ms ease;
+    }
+
+    .floating-student-bar.visible {
+      opacity: 1;
+      pointer-events: auto;
+      transform: translate(0, -50%);
+    }
+
+    .floating-student-main {
+      width: 100%;
+      min-width: 0;
+      text-align: center;
+    }
+
+    .floating-student-name {
+      margin: 0;
+      font-size: 16px;
+      font-weight: 900;
+      line-height: 1.2;
+    }
+
+    .floating-student-meta {
+      margin: 4px 0 0;
+      color: var(--muted);
+      font-size: 12px;
+      line-height: 1.2;
+    }
+
+    .floating-student-stats {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: center;
+      gap: 6px;
+    }
+
+    .floating-chip {
+      display: inline-flex;
+      align-items: center;
+      min-height: 28px;
+      padding: 0 9px;
+      border-radius: 999px;
+      border: 1px solid #d4d4d8;
+      background: #f4f4f5;
+      color: #27272a;
+      font-size: 12px;
+      font-weight: 850;
+      white-space: nowrap;
+    }
+
+    .student-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+      padding: 20px;
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      background: #fff;
+    }
+
+    .student-name {
+      margin: 0;
+      font-size: 24px;
+      line-height: 1.2;
+    }
+
+    .student-id {
+      margin: 7px 0 0;
+      color: var(--muted);
+      font-size: 14px;
+    }
+
+    .badges {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: end;
+      gap: 8px;
+    }
+
+    .badge {
+      display: inline-flex;
+      align-items: center;
+      min-height: 34px;
+      padding: 0 12px;
+      border-radius: 999px;
+      border: 1px solid transparent;
+      background: #f4f4f5;
+      color: #27272a;
+      font-weight: 800;
+      white-space: nowrap;
+    }
+
+    .badge.rank,
+    .floating-chip.rank {
+      border-color: #a1a1aa;
+      background: #3f3f46;
+      color: #fff;
+    }
+
+    .grade-a-plus {
+      border-color: #881337;
+      background: #881337;
+      color: #fff;
+    }
+
+    .grade-a-zero {
+      border-color: #be123c;
+      background: #be123c;
+      color: #fff;
+    }
+
+    .grade-b-plus {
+      border-color: #db2777;
+      background: #db2777;
+      color: #fff;
+    }
+
+    .grade-b-zero {
+      border-color: #9f1239;
+      background: #fff1f2;
+      color: #9f1239;
+    }
+
+    .grade-c-plus {
+      border-color: #92400e;
+      background: #fffbeb;
+      color: #78350f;
+    }
+
+    .grade-c-zero {
+      border-color: #78716c;
+      background: #fafaf9;
+      color: #44403c;
+    }
+
+    .grade-d-plus {
+      border-color: #52525b;
+      background: #e4e4e7;
+      color: #27272a;
+    }
+
+    .grade-f {
+      border-color: #18181b;
+      background: #18181b;
+      color: #fff;
+    }
+
+    .metrics {
+      display: grid;
+      grid-template-columns: repeat(5, minmax(0, 1fr));
+      gap: 10px;
+      margin-top: 10px;
+    }
+
+    .metric {
+      min-height: 94px;
+      padding: 15px;
+      border: 1px solid var(--metric-border, var(--line));
+      border-top: 4px solid var(--metric-color, var(--summary));
+      border-radius: 8px;
+      background: var(--metric-bg, #fff);
+    }
+
+    .metric span {
+      display: block;
+      color: var(--metric-color, var(--muted));
+      font-size: 13px;
+      font-weight: 800;
+    }
+
+    .metric strong {
+      display: block;
+      margin-top: 10px;
+      color: var(--metric-value, var(--ink));
+      font-size: 25px;
+      line-height: 1;
+      letter-spacing: 0;
+    }
+
+    .metric-pbl {
+      --metric-color: #5b4fc7;
+      --metric-value: #4338ca;
+      --metric-border: #c7d2fe;
+      --metric-bg: #f5f5ff;
+    }
+
+    .metric-exam {
+      --metric-color: var(--exam);
+      --metric-value: #9a3412;
+      --metric-border: #fed7aa;
+      --metric-bg: #fff7ed;
+    }
+
+    .metric-attendance {
+      --metric-color: var(--attendance);
+      --metric-value: #047857;
+      --metric-border: #bbf7d0;
+      --metric-bg: #f0fdf4;
+    }
+
+    .metric-final {
+      --metric-color: #334155;
+      --metric-value: #0f172a;
+      --metric-border: #cbd5e1;
+      --metric-bg: #f8fafc;
+    }
+
+    .metric-input {
+      --metric-color: #71717a;
+      --metric-value: #3f3f46;
+      --metric-border: #d4d4d8;
+      --metric-bg: #fafafa;
+    }
+
+    .table-wrap {
+      margin-top: 10px;
+      overflow-x: auto;
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      background: #fff;
+    }
+
+    .summary-wrap {
+      scroll-margin-top: 86px;
+    }
+
+    .summary-wrap:focus {
+      outline: 3px solid rgba(71, 85, 105, 0.22);
+      outline-offset: 3px;
+    }
+
+    .section-nav {
+      position: fixed;
+      top: 50%;
+      right: clamp(18px, calc((100vw - 960px) / 4 - 59px), 240px);
+      z-index: 20;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      width: 118px;
+      margin-top: 0;
+      padding: 8px;
+      border: 1px solid rgba(203, 213, 225, 0.92);
+      border-radius: 8px;
+      background: rgba(255, 255, 255, 0.92);
+      box-shadow: 0 10px 24px rgba(21, 32, 51, 0.08);
+      backdrop-filter: blur(10px);
+      transform: translateY(-50%);
+    }
+
+    .section-nav button {
+      flex: 0 0 auto;
+      width: 100%;
+      min-height: 36px;
+      border: 1px solid transparent;
+      border-radius: 8px;
+      padding: 0 12px;
+      background: transparent;
+      color: #475569;
+      font-size: 13px;
+      font-weight: 850;
+      white-space: nowrap;
+    }
+
+    .section-nav button:hover {
+      background: #f1f5f9;
+    }
+
+    .section-nav button[data-target="summarySection"] {
+      color: var(--summary);
+      background: #f1f5f9;
+    }
+
+    .section-nav button[data-target="pbl1Section"] {
+      color: var(--pbl1);
+      background: #eff6ff;
+    }
+
+    .section-nav button[data-target="pbl2Section"] {
+      color: var(--pbl2);
+      background: #f5f3ff;
+    }
+
+    .section-nav button[data-target="examSection"] {
+      color: var(--exam);
+      background: #fff7ed;
+    }
+
+    .section-nav button[data-target="attendanceSection"] {
+      color: var(--attendance);
+      background: #f0fdf4;
+    }
+
+    .section-nav button.active {
+      color: #fff;
+      box-shadow: 0 6px 14px rgba(30, 41, 59, 0.16);
+    }
+
+    .section-nav button[data-target="summarySection"].active {
+      background: var(--summary);
+    }
+
+    .section-nav button[data-target="pbl1Section"].active {
+      background: var(--pbl1);
+    }
+
+    .section-nav button[data-target="pbl2Section"].active {
+      background: var(--pbl2);
+    }
+
+    .section-nav button[data-target="examSection"].active {
+      background: var(--exam);
+    }
+
+    .section-nav button[data-target="attendanceSection"].active {
+      background: var(--attendance);
+    }
+
+    .summary-table {
+      min-width: 760px;
+    }
+
+    .summary-table th:first-child,
+    .summary-table td:first-child {
+      width: 132px;
+    }
+
+    .summary-table tbody tr:nth-child(1) td:first-child {
+      border-left: 4px solid var(--pbl1);
+      color: var(--pbl1);
+    }
+
+    .summary-table tbody tr:nth-child(2) td:first-child {
+      border-left: 4px solid var(--exam);
+      color: var(--exam);
+    }
+
+    .summary-table tbody tr:nth-child(3) td:first-child {
+      border-left: 4px solid var(--attendance);
+      color: var(--attendance);
+    }
+
+    .summary-table tbody tr:nth-child(4) td:first-child {
+      border-left: 4px solid var(--summary);
+      color: var(--summary);
+    }
+
+    .summary-group {
+      color: #1e293b;
+      font-weight: 850;
+    }
+
+    .summary-items,
+    .summary-actions {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 7px;
+      align-items: center;
+    }
+
+    .summary-chip {
+      display: inline-flex;
+      align-items: center;
+      min-height: 30px;
+      padding: 0 10px;
+      border: 1px solid #d8e2ef;
+      border-radius: 999px;
+      background: #f8fafc;
+      color: #334155;
+      font-size: 13px;
+      font-weight: 750;
+      white-space: nowrap;
+    }
+
+    .summary-action {
+      min-height: 32px;
+      border: 1px solid #bfdbfe;
+      border-radius: 8px;
+      padding: 0 10px;
+      background: #eff6ff;
+      color: #1558c7;
+      font: inherit;
+      font-size: 13px;
+      font-weight: 800;
+      cursor: pointer;
+    }
+
+    .summary-action:hover {
+      background: #dbeafe;
+    }
+
+    .summary-action[data-target="pbl2Section"] {
+      border-color: #ddd6fe;
+      background: #f5f3ff;
+      color: var(--pbl2);
+    }
+
+    .summary-action[data-target="examSection"] {
+      border-color: #fed7aa;
+      background: #fff7ed;
+      color: var(--exam);
+    }
+
+    .summary-action[data-target="attendanceSection"] {
+      border-color: #bbf7d0;
+      background: #f0fdf4;
+      color: var(--attendance);
+    }
+
+    .summary-row[data-target] {
+      cursor: pointer;
+    }
+
+    .summary-row[data-target]:hover td {
+      background: #f8fbff;
+    }
+
+    .details {
+      display: grid;
+      gap: 14px;
+      margin-top: 16px;
+    }
+
+    .detail-section {
+      --section-color: var(--summary);
+      scroll-margin-top: 86px;
+      border: 1px solid var(--line);
+      border-top: 4px solid var(--section-color);
+      border-radius: 8px;
+      background: #fff;
+      overflow: hidden;
+    }
+
+    .section-pbl1 {
+      --section-color: var(--pbl1);
+    }
+
+    .section-pbl1 .detail-title {
+      background: #f2f7ff;
+    }
+
+    .section-pbl2 {
+      --section-color: var(--pbl2);
+    }
+
+    .section-pbl2 .detail-title {
+      background: #f7f3ff;
+    }
+
+    .section-exam {
+      --section-color: var(--exam);
+    }
+
+    .section-exam .detail-title {
+      background: #fff7ed;
+    }
+
+    .section-attendance {
+      --section-color: var(--attendance);
+    }
+
+    .section-attendance .detail-title {
+      background: #f0fdf4;
+    }
+
+    .detail-section:focus {
+      outline: 3px solid rgba(31, 111, 235, 0.24);
+      outline-offset: 3px;
+    }
+
+    .detail-title {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 14px;
+      padding: 16px 18px;
+      border-bottom: 1px solid var(--line);
+      background: #f8fafc;
+    }
+
+    .section-heading {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      min-width: 0;
+    }
+
+    .section-index {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      flex: 0 0 auto;
+      width: 34px;
+      height: 34px;
+      border-radius: 999px;
+      background: var(--section-color);
+      color: #fff;
+      font-size: 13px;
+      font-weight: 900;
+    }
+
+    .detail-title h3 {
+      margin: 0;
+      font-size: 17px;
+      line-height: 1.25;
+    }
+
+    .detail-meta {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: end;
+      gap: 6px;
+    }
+
+    .detail-pill {
+      display: inline-flex;
+      align-items: center;
+      min-height: 30px;
+      padding: 0 10px;
+      border: 1px solid #cbd5e1;
+      border-radius: 999px;
+      background: #fff;
+      color: #334155;
+      font-size: 13px;
+      font-weight: 750;
+      white-space: nowrap;
+    }
+
+    .detail-body {
+      display: grid;
+      gap: 0;
+    }
+
+    .subsection {
+      padding: 16px 18px;
+      border-top: 1px solid var(--line);
+    }
+
+    .subsection:first-child {
+      border-top: 0;
+    }
+
+    .subsection-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      margin-bottom: 10px;
+    }
+
+    .subsection h4 {
+      margin: 0;
+      color: #334155;
+      font-size: 14px;
+      line-height: 1.3;
+    }
+
+    .detail-section .table-wrap {
+      margin-top: 0;
+      box-shadow: none;
+    }
+
+    .detail-section table {
+      min-width: 540px;
+    }
+
+    .matrix-table {
+      min-width: 760px;
+      table-layout: fixed;
+    }
+
+    .matrix-table th,
+    .matrix-table td {
+      min-width: 92px;
+      max-width: 140px;
+      white-space: normal;
+      overflow-wrap: anywhere;
+      word-break: keep-all;
+      vertical-align: middle;
+      text-align: center;
+      line-height: 1.35;
+    }
+
+    .matrix-table th:first-child,
+    .matrix-table td:first-child {
+      width: 150px;
+      min-width: 150px;
+      max-width: 150px;
+      text-align: left;
+    }
+
+    .privacy-toggle {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      width: fit-content;
+      margin: 0;
+      padding: 9px 12px;
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      background: #fff;
+      color: #334155;
+      font-size: 13px;
+      font-weight: 750;
+      cursor: pointer;
+    }
+
+    .privacy-toggle input {
+      width: 16px;
+      height: 16px;
+      accent-color: var(--accent);
+    }
+
+    .jump-row {
+      cursor: pointer;
+    }
+
+    .jump-row:hover td {
+      background: #f8fbff;
+    }
+
+    .jump-button {
+      min-height: auto;
+      border: 0;
+      border-radius: 0;
+      padding: 0;
+      background: transparent;
+      color: var(--accent);
+      font: inherit;
+      font-weight: 800;
+      text-align: left;
+      text-decoration: underline;
+      text-underline-offset: 3px;
+    }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      min-width: 720px;
+    }
+
+    th,
+    td {
+      padding: 13px 14px;
+      border-bottom: 1px solid var(--line);
+      text-align: left;
+      white-space: nowrap;
+    }
+
+    th {
+      background: #f8fafc;
+      color: #475569;
+      font-size: 13px;
+      font-weight: 800;
+    }
+
+    td {
+      font-size: 15px;
+    }
+
+    tr:last-child td {
+      border-bottom: 0;
+    }
+
+    .source {
+      margin: 16px 0 0;
+      color: var(--muted);
+      font-size: 12px;
+    }
+
+    @media (max-width: 1430px) {
+      .floating-student-bar {
+        top: auto;
+        bottom: 16px;
+        left: 16px;
+        width: 180px;
+        min-height: 0;
+        padding: 13px;
+        transform: translateX(-24px);
+      }
+
+      .floating-student-bar.visible {
+        transform: translateX(0);
+      }
+    }
+
+    @media (max-width: 720px) {
+      main {
+        width: min(100% - 24px, 960px);
+        padding-top: 24px;
+      }
+
+      .topbar,
+      .student-head,
+      .detail-title,
+      .subsection-head {
+        align-items: stretch;
+        flex-direction: column;
+      }
+
+      .count {
+        width: fit-content;
+      }
+
+      .lookup {
+        grid-template-columns: 1fr;
+      }
+
+      button {
+        width: 100%;
+      }
+
+      .jump-button {
+        width: auto;
+      }
+
+      .summary-action {
+        width: auto;
+      }
+
+      .section-nav button {
+        width: auto;
+      }
+
+      .badges {
+        justify-content: start;
+      }
+
+      .detail-meta {
+        justify-content: start;
+      }
+
+      .metrics {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+      }
+    }
+
+    @media (max-width: 1240px) {
+      .section-nav {
+        position: sticky;
+        top: 8px;
+        right: auto;
+        z-index: 20;
+        flex-direction: row;
+        width: auto;
+        margin-top: 12px;
+        overflow-x: auto;
+        transform: none;
+      }
+
+      .section-nav button {
+        flex: 1 0 auto;
+        width: auto;
+      }
+    }
+
+    @media (max-width: 460px) {
+      .floating-student-bar {
+        align-items: stretch;
+        flex-direction: column;
+        gap: 8px;
+      }
+
+      .floating-student-stats {
+        justify-content: start;
+      }
+
+      .metrics {
+        grid-template-columns: 1fr;
+      }
+
+      h1 {
+        font-size: 26px;
+      }
+    }
+
+    @media print {
+      body {
+        background: #fff;
+      }
+
+      main {
+        width: 100%;
+        padding: 0;
+      }
+
+      .lookup,
+      .message,
+      .count,
+      .floating-student-bar,
+      .section-nav,
+      .source {
+        display: none;
+      }
+
+      .result {
+        display: block;
+      }
+    }
+  </style>
+</head>
+<body>
+  <main>
+    <div class="topbar">
+      <div>
+        <h1>데이터사이언스 성적 조회</h1>
+        <p class="subtitle">학과를 선택한 뒤 학생별 성적을 확인합니다.</p>
+      </div>
+      <div class="top-actions">
+        <a class="page-link" href="index.html">성적 관리</a>
+        <div class="count" id="recordCount">총 0명 · 컴퓨터학부 0명 · 인공지능학과 0명</div>
+      </div>
+    </div>
+
+    <form class="lookup" id="lookupForm" autocomplete="off">
+      <div class="field">
+        <label for="departmentSelect">학과 선택</label>
+        <select id="departmentSelect" name="departmentSelect"></select>
+      </div>
+      <div class="field">
+        <label for="studentSelect">학생 선택</label>
+        <select id="studentSelect" name="studentSelect" autofocus></select>
+      </div>
+      <button class="primary" type="submit">조회</button>
+      <button class="secondary" type="button" id="clearButton">초기화</button>
+    </form>
+
+    <p class="message" id="message">학과를 선택한 뒤 학생을 고르세요.</p>
+
+    <section class="result" id="result" aria-live="polite">
+      <div class="floating-student-bar" id="floatingStudentBar" aria-hidden="true">
+        <div class="floating-student-main">
+          <p class="floating-student-name" id="floatingStudentName"></p>
+          <p class="floating-student-meta" id="floatingStudentMeta"></p>
+        </div>
+        <div class="floating-student-stats">
+          <span class="floating-chip" id="floatingFinalScore"></span>
+          <span class="floating-chip grade" id="floatingGrade"></span>
+          <span class="floating-chip rank" id="floatingRank"></span>
+        </div>
+      </div>
+
+      <div class="student-head" id="studentHead">
+        <div>
+          <h2 class="student-name" id="studentName"></h2>
+          <p class="student-id" id="studentMeta"></p>
+        </div>
+        <div class="badges">
+          <span class="badge grade" id="gradeBadge"></span>
+          <span class="badge rank" id="rankBadge"></span>
+        </div>
+      </div>
+
+      <div class="metrics">
+        <div class="metric metric-pbl">
+          <span>IC-PBL</span>
+          <strong id="pblTotal"></strong>
+        </div>
+        <div class="metric metric-exam">
+          <span>기말 환산</span>
+          <strong id="examWeighted"></strong>
+        </div>
+        <div class="metric metric-attendance">
+          <span>출석</span>
+          <strong id="attendanceScore"></strong>
+        </div>
+        <div class="metric metric-final">
+          <span>최종 점수</span>
+          <strong id="finalScore"></strong>
+        </div>
+        <div class="metric metric-input">
+          <span>입력 점수</span>
+          <strong id="inputScore"></strong>
+        </div>
+      </div>
+
+      <nav class="section-nav" id="sectionNav" aria-label="성적 상세 섹션">
+        <button type="button" data-target="summarySection">요약</button>
+        <button type="button" data-target="pbl1Section">PBL 1차</button>
+        <button type="button" data-target="pbl2Section">PBL 2차</button>
+        <button type="button" data-target="examSection">기말고사</button>
+        <button type="button" data-target="attendanceSection">출석</button>
+      </nav>
+
+      <div class="table-wrap summary-wrap" id="summarySection" tabindex="-1">
+        <table class="summary-table">
+          <thead>
+            <tr>
+              <th>구분</th>
+              <th>요약</th>
+              <th>바로가기</th>
+            </tr>
+          </thead>
+          <tbody id="detailRows"></tbody>
+        </table>
+      </div>
+
+      <div class="details" id="scoreDetails">
+        <section class="detail-section section-pbl1" id="pbl1Section" tabindex="-1">
+          <div class="detail-title">
+            <div class="section-heading">
+              <span class="section-index">1</span>
+              <h3>IC-PBL 1차</h3>
+            </div>
+            <div class="detail-meta" id="pbl1Meta"></div>
+          </div>
+          <div class="detail-body" id="pbl1Body"></div>
+        </section>
+
+        <section class="detail-section section-pbl2" id="pbl2Section" tabindex="-1">
+          <div class="detail-title">
+            <div class="section-heading">
+              <span class="section-index">2</span>
+              <h3>IC-PBL 2차</h3>
+            </div>
+            <div class="detail-meta" id="pbl2Meta"></div>
+          </div>
+          <div class="detail-body" id="pbl2Body"></div>
+        </section>
+
+        <section class="detail-section section-exam" id="examSection" tabindex="-1">
+          <div class="detail-title">
+            <div class="section-heading">
+              <span class="section-index">3</span>
+              <h3>기말고사</h3>
+            </div>
+            <div class="detail-meta" id="examMeta"></div>
+          </div>
+          <div class="detail-body" id="examBody"></div>
+        </section>
+
+        <section class="detail-section section-attendance" id="attendanceSection" tabindex="-1">
+          <div class="detail-title">
+            <div class="section-heading">
+              <span class="section-index">4</span>
+              <h3>출석</h3>
+            </div>
+            <div class="detail-meta" id="attendanceMeta"></div>
+          </div>
+          <div class="detail-body" id="attendanceBody"></div>
+        </section>
+      </div>
+    </section>
+
+    <p class="source">원본: 2026_데이터사이언스 최종성적_컴퓨터학부.xlsx / 2026_데이터사이언스 최종성적_인공지능학과.xlsx / 시트: 최종 평가</p>
+  </main>
+
+  <script id="grade-data" type="application/json">[]</script>
+  <script>
+    const GRADE_STORAGE_KEY = "datascience-final-grades-v1";
+    let records = JSON.parse(document.getElementById("grade-data").textContent);
+    let managedDepartments = [];
+
+    function applySavedGrades() {
+      try {
+        const saved = JSON.parse(localStorage.getItem(GRADE_STORAGE_KEY) || "null");
+        const savedRecords = Array.isArray(saved) ? saved : saved && saved.records;
+        managedDepartments = saved && Array.isArray(saved.departments)
+          ? saved.departments.filter(Boolean)
+          : [];
+        if (!Array.isArray(savedRecords)) {
+          return;
+        }
+
+        const embeddedById = new Map(records.map((record) => [record.studentId, record]));
+        records = savedRecords.map((savedRecord) => {
+          const embedded = embeddedById.get(savedRecord.studentId) || {};
+          const record = Object.assign({}, embedded, savedRecord);
+          if (record.details && record.details.pbl1) record.details.pbl1.finalScore = record.pbl1;
+          if (record.details && record.details.pbl2) record.details.pbl2.finalScore = record.pbl2;
+          if (record.details && record.details.finalExam) {
+            record.details.finalExam.totalScore = record.finalExamRaw;
+            record.details.finalExam.convertedScore = record.finalExamWeighted;
+            if (record.finalExamRank !== undefined) {
+              record.details.finalExam.rank = record.finalExamRank;
+            }
+          }
+          if (record.details && record.details.attendance) {
+            record.details.attendance.finalScore = record.attendanceScore;
+          }
+          return record;
+        });
+      } catch (error) {
+        console.warn("저장된 성적 데이터를 불러오지 못했습니다.", error);
+      }
+    }
+
+    applySavedGrades();
+    const recordCount = document.getElementById("recordCount");
+    const countDepartments = [...new Set([
+      ...managedDepartments,
+      ...records.map((record) => record.department),
+    ].filter(Boolean))];
+    recordCount.textContent = [
+      `총 ${records.length}명`,
+      ...countDepartments.map((department) =>
+        `${department} ${records.filter((record) => record.department === department).length}명`
+      ),
+    ].join(" · ");
+    const form = document.getElementById("lookupForm");
+    const departmentSelect = document.getElementById("departmentSelect");
+    const studentSelect = document.getElementById("studentSelect");
+    const clearButton = document.getElementById("clearButton");
+    const message = document.getElementById("message");
+    const result = document.getElementById("result");
+    let currentStudent = null;
+    const privacyGroups = {
+      pbl1Team: false,
+      pbl1Peer: false,
+      pbl2Team: false,
+      pbl2Peer: false,
+    };
+    const fields = {
+      studentHead: document.getElementById("studentHead"),
+      studentName: document.getElementById("studentName"),
+      studentMeta: document.getElementById("studentMeta"),
+      gradeBadge: document.getElementById("gradeBadge"),
+      rankBadge: document.getElementById("rankBadge"),
+      attendanceScore: document.getElementById("attendanceScore"),
+      finalScore: document.getElementById("finalScore"),
+      inputScore: document.getElementById("inputScore"),
+      pblTotal: document.getElementById("pblTotal"),
+      examWeighted: document.getElementById("examWeighted"),
+      floatingStudentBar: document.getElementById("floatingStudentBar"),
+      floatingStudentName: document.getElementById("floatingStudentName"),
+      floatingStudentMeta: document.getElementById("floatingStudentMeta"),
+      floatingFinalScore: document.getElementById("floatingFinalScore"),
+      floatingGrade: document.getElementById("floatingGrade"),
+      floatingRank: document.getElementById("floatingRank"),
+      detailRows: document.getElementById("detailRows"),
+      sectionNav: document.getElementById("sectionNav"),
+      pbl1Meta: document.getElementById("pbl1Meta"),
+      pbl1Body: document.getElementById("pbl1Body"),
+      pbl2Meta: document.getElementById("pbl2Meta"),
+      pbl2Body: document.getElementById("pbl2Body"),
+      examMeta: document.getElementById("examMeta"),
+      examBody: document.getElementById("examBody"),
+      attendanceMeta: document.getElementById("attendanceMeta"),
+      attendanceBody: document.getElementById("attendanceBody"),
+    };
+    const sectionIds = ["summarySection", "pbl1Section", "pbl2Section", "examSection", "attendanceSection"];
+    let sectionObserver = null;
+
+    function formatScore(value) {
+      if (value === null || value === undefined || value === "") {
+        return "-";
+      }
+      return new Intl.NumberFormat("ko-KR", {
+        maximumFractionDigits: 3,
+      }).format(Number(value));
+    }
+
+    function formatValue(value) {
+      if (value && typeof value === "object" && value.privateName) {
+        return privacyGroups[value.group] ? value.real : value.anonymous;
+      }
+      if (typeof value === "number") {
+        return formatScore(value);
+      }
+      if (value === null || value === undefined || value === "") {
+        return "-";
+      }
+      return String(value);
+    }
+
+    function gradeClass(grade) {
+      return {
+        "A+": "grade-a-plus",
+        "A0": "grade-a-zero",
+        "B+": "grade-b-plus",
+        "B0": "grade-b-zero",
+        "C+": "grade-c-plus",
+        "C0": "grade-c-zero",
+        "D+": "grade-d-plus",
+        "F": "grade-f",
+      }[grade] || "";
+    }
+
+    function applyGradeClass(element, grade) {
+      element.classList.remove(
+        "grade-a-plus",
+        "grade-a-zero",
+        "grade-b-plus",
+        "grade-b-zero",
+        "grade-c-plus",
+        "grade-c-zero",
+        "grade-d-plus",
+        "grade-f"
+      );
+      const className = gradeClass(grade);
+      if (className) {
+        element.classList.add(className);
+      }
+    }
+
+    function privateName(real, anonymous, group) {
+      return {
+        privateName: true,
+        real,
+        anonymous,
+        group,
+      };
+    }
+
+    function setMeta(container, items) {
+      const pills = items.map(([label, value, maxScore]) => {
+        const pill = document.createElement("span");
+        pill.className = "detail-pill";
+        const score = maxScore === undefined
+          ? formatValue(value)
+          : `${formatValue(value)}/${formatValue(maxScore)}`;
+        pill.textContent = `${label} ${score}`;
+        return pill;
+      });
+      container.replaceChildren(...pills);
+    }
+
+    function makeTable(headers, rows, tableClass = "") {
+      const wrap = document.createElement("div");
+      wrap.className = "table-wrap";
+
+      const table = document.createElement("table");
+      if (tableClass) {
+        table.className = tableClass;
+      }
+      const thead = document.createElement("thead");
+      const headerRow = document.createElement("tr");
+      headers.forEach((header) => {
+        const th = document.createElement("th");
+        th.textContent = formatValue(header);
+        headerRow.appendChild(th);
+      });
+      thead.appendChild(headerRow);
+
+      const tbody = document.createElement("tbody");
+      rows.forEach((row) => {
+        const tr = document.createElement("tr");
+        row.forEach((value) => {
+          const td = document.createElement("td");
+          td.textContent = formatValue(value);
+          tr.appendChild(td);
+        });
+        tbody.appendChild(tr);
+      });
+
+      table.append(thead, tbody);
+      wrap.appendChild(table);
+      return wrap;
+    }
+
+    function makeSubsection(title, table, toggleConfig = null) {
+      const section = document.createElement("div");
+      section.className = "subsection";
+
+      const header = document.createElement("div");
+      header.className = "subsection-head";
+      const heading = document.createElement("h4");
+      heading.textContent = title;
+      header.appendChild(heading);
+
+      if (toggleConfig) {
+        const label = document.createElement("label");
+        label.className = "privacy-toggle";
+        const input = document.createElement("input");
+        input.type = "checkbox";
+        input.checked = privacyGroups[toggleConfig.key];
+        input.addEventListener("change", () => {
+          privacyGroups[toggleConfig.key] = input.checked;
+          if (currentStudent) {
+            renderDetailedScores(currentStudent);
+          }
+        });
+        label.append(input, document.createTextNode(toggleConfig.label));
+        header.appendChild(label);
+      }
+
+      section.append(header, table);
+      return section;
+    }
+
+    function renderPblDetail(detail, metaContainer, bodyContainer, teamPrivacyKey, peerPrivacyKey) {
+      if (!detail) {
+        setMeta(metaContainer, [["데이터", "없음"]]);
+        bodyContainer.replaceChildren();
+        return;
+      }
+
+      setMeta(metaContainer, [
+        ["소속 조", detail.team],
+        ["조별평가 합", detail.teamEvaluationAverage, 10],
+        ["교수님 평가", detail.professorScore, 5],
+        ["동료평가 합", detail.peerEvaluationAverage, 10],
+        ["최종점수", detail.finalScore, 25],
+      ]);
+
+      const teamHeaders = detail.teamScores.map((score, index) =>
+        privateName(score.team, `상대 조 ${index + 1}`, teamPrivacyKey)
+      );
+      const peerHeaders = detail.peerScores.map((score, index) =>
+        privateName(score.name, `동료 ${index + 1}`, peerPrivacyKey)
+      );
+      const teamRows = [
+        ["우리 조가 받은 점수", ...detail.teamScores.map((score) => score.received)],
+      ];
+      const peerRows = [
+        ["내가 받은 점수", ...detail.peerScores.map((score) => score.received)],
+      ];
+
+      if (privacyGroups[teamPrivacyKey]) {
+        teamRows.push([
+          "우리 조가 준 점수",
+          ...detail.teamScores.map((score) => score.given),
+        ]);
+      }
+
+      if (privacyGroups[peerPrivacyKey]) {
+        peerRows.push([
+          "내가 준 점수",
+          ...detail.peerScores.map((score) => score.given),
+        ]);
+      }
+
+      bodyContainer.replaceChildren(
+        makeSubsection(
+          "조별평가",
+          makeTable(
+            ["구분", ...teamHeaders],
+            teamRows,
+            "matrix-table"
+          ),
+          { key: teamPrivacyKey, label: "조 실명 표시" }
+        ),
+        makeSubsection(
+          "동료평가",
+          makeTable(
+            ["구분", ...peerHeaders],
+            peerRows,
+            "matrix-table"
+          ),
+          { key: peerPrivacyKey, label: "동료 실명 표시" }
+        )
+      );
+    }
+
+    function renderExamDetail(detail) {
+      if (!detail) {
+        setMeta(fields.examMeta, [["데이터", "없음"]]);
+        fields.examBody.replaceChildren();
+        return;
+      }
+
+      setMeta(fields.examMeta, [
+        ["총합", detail.totalScore, 100],
+        ["환산", detail.convertedScore, 40],
+        ["등수", detail.rank],
+      ]);
+
+      fields.examBody.replaceChildren(
+        makeSubsection(
+          "문항별 점수",
+          makeTable(
+            ["구분", ...detail.questions.map((question) => question.label)],
+            [["점수", ...detail.questions.map((question) => question.score)]]
+          )
+        )
+      );
+    }
+
+    function renderAttendanceDetail(detail) {
+      if (!detail) {
+        setMeta(fields.attendanceMeta, [["데이터", "없음"]]);
+        fields.attendanceBody.replaceChildren();
+        return;
+      }
+
+      setMeta(fields.attendanceMeta, [
+        ["감점", detail.penalty],
+        ["최종점수", detail.finalScore, 10],
+      ]);
+
+      fields.attendanceBody.replaceChildren(
+        makeSubsection(
+          "날짜별 기록",
+          makeTable(
+            ["구분", ...detail.entries.map((entry) => entry.date)],
+            [["기록", ...detail.entries.map((entry) => entry.status)]]
+          )
+        )
+      );
+    }
+
+    function renderDetailedScores(student) {
+      const details = student.details || {};
+      renderPblDetail(details.pbl1, fields.pbl1Meta, fields.pbl1Body, "pbl1Team", "pbl1Peer");
+      renderPblDetail(details.pbl2, fields.pbl2Meta, fields.pbl2Body, "pbl2Team", "pbl2Peer");
+      renderExamDetail(details.finalExam);
+      renderAttendanceDetail(details.attendance);
+    }
+
+    function optionLabel(student) {
+      return `${student.name} (${student.studentId})`;
+    }
+
+    function departments() {
+      return [...new Set([
+        ...managedDepartments,
+        ...records.map((student) => student.department),
+      ].filter(Boolean))];
+    }
+
+    function departmentRecords() {
+      return records.filter((student) => student.department === departmentSelect.value);
+    }
+
+    function sortedRecords() {
+      return [...departmentRecords()].sort((left, right) =>
+        left.name.localeCompare(right.name, "ko-KR") ||
+        left.studentId.localeCompare(right.studentId, "ko-KR", { numeric: true })
+      );
+    }
+
+    function populateDepartmentSelect() {
+      const options = departments().map((department) => {
+        const option = document.createElement("option");
+        option.value = department;
+        option.textContent = department;
+        return option;
+      });
+      departmentSelect.replaceChildren(...options);
+    }
+
+    function populateStudentSelect(preservedStudentId = "") {
+      const placeholder = document.createElement("option");
+      placeholder.value = "";
+      placeholder.textContent = "학생 선택";
+
+      const options = sortedRecords().map((student) => {
+        const option = document.createElement("option");
+        option.value = student.studentId;
+        option.textContent = optionLabel(student);
+        return option;
+      });
+
+      studentSelect.replaceChildren(placeholder, ...options);
+      studentSelect.value = departmentRecords().some((student) => student.studentId === preservedStudentId)
+        ? preservedStudentId
+        : "";
+    }
+
+    function scrollToSection(targetId) {
+      const target = document.getElementById(targetId);
+      if (!target) {
+        return;
+      }
+      setActiveSection(targetId);
+      target.scrollIntoView({ behavior: "smooth", block: "center" });
+      window.setTimeout(() => target.focus({ preventScroll: true }), 360);
+    }
+
+    function updateFloatingStudentBar() {
+      const shouldShow = Boolean(
+        currentStudent &&
+        result.classList.contains("visible") &&
+        fields.studentHead.getBoundingClientRect().bottom < 0
+      );
+
+      fields.floatingStudentBar.classList.toggle("visible", shouldShow);
+      fields.floatingStudentBar.setAttribute("aria-hidden", shouldShow ? "false" : "true");
+    }
+
+    function hideFloatingStudentBar() {
+      fields.floatingStudentBar.classList.remove("visible");
+      fields.floatingStudentBar.setAttribute("aria-hidden", "true");
+    }
+
+    function setActiveSection(targetId) {
+      fields.sectionNav.querySelectorAll("button[data-target]").forEach((button) => {
+        button.classList.toggle("active", button.dataset.target === targetId);
+      });
+    }
+
+    function installSectionObserver() {
+      if (sectionObserver || !("IntersectionObserver" in window)) {
+        return;
+      }
+
+      sectionObserver = new IntersectionObserver((entries) => {
+        const visibleEntry = entries
+          .filter((entry) => entry.isIntersecting)
+          .sort((left, right) => right.intersectionRatio - left.intersectionRatio)[0];
+
+        if (visibleEntry) {
+          setActiveSection(visibleEntry.target.id);
+        }
+      }, {
+        root: null,
+        rootMargin: "-42% 0px -42% 0px",
+        threshold: [0, 0.2, 0.5, 0.8],
+      });
+
+      sectionIds.forEach((id) => {
+        const target = document.getElementById(id);
+        if (target) {
+          sectionObserver.observe(target);
+        }
+      });
+    }
+
+    function formatScoreWithMax(value, maxScore) {
+      return `${formatScore(value)}/${formatScore(maxScore)}`;
+    }
+
+    function summaryChip(label, value, maxScore = null) {
+      const chip = document.createElement("span");
+      chip.className = "summary-chip";
+      const score = maxScore === null ? formatValue(value) : formatScoreWithMax(value, maxScore);
+      chip.textContent = `${label} ${score}`;
+      return chip;
+    }
+
+    function summaryAction(label, targetId) {
+      const button = document.createElement("button");
+      button.className = "summary-action";
+      button.type = "button";
+      button.dataset.target = targetId;
+      button.textContent = label;
+      return button;
+    }
+
+    function summaryRow(group, chips, actions = [], targetId = "") {
+      const tr = document.createElement("tr");
+      tr.className = "summary-row";
+      if (targetId) {
+        tr.dataset.target = targetId;
+        tr.tabIndex = 0;
+        tr.setAttribute("role", "button");
+        tr.setAttribute("aria-label", `${group} 상세로 이동`);
+      }
+
+      const groupCell = document.createElement("td");
+      groupCell.className = "summary-group";
+      groupCell.textContent = group;
+
+      const itemCell = document.createElement("td");
+      const itemWrap = document.createElement("div");
+      itemWrap.className = "summary-items";
+      itemWrap.replaceChildren(...chips);
+      itemCell.appendChild(itemWrap);
+
+      const actionCell = document.createElement("td");
+      const actionWrap = document.createElement("div");
+      actionWrap.className = "summary-actions";
+      actionWrap.replaceChildren(...actions);
+      actionCell.appendChild(actionWrap);
+
+      tr.append(groupCell, itemCell, actionCell);
+      return tr;
+    }
+
+    function renderStudent(student) {
+      currentStudent = student;
+      fields.studentName.textContent = student.name;
+      fields.studentMeta.textContent = `${student.department} · 학번 ${student.studentId} · 번호 ${student.number}`;
+      fields.gradeBadge.textContent = `등급 ${student.grade}`;
+      fields.rankBadge.textContent = `등수 ${student.rank}`;
+      applyGradeClass(fields.gradeBadge, student.grade);
+      fields.attendanceScore.textContent = `${formatScore(student.attendanceScore)}/10`;
+      fields.pblTotal.textContent = `${formatScore(student.pblTotal)}/50`;
+      fields.examWeighted.textContent = `${formatScore(student.finalExamWeighted)}/40`;
+      fields.finalScore.textContent = `${formatScore(student.finalScore)}/100`;
+      fields.inputScore.textContent = `${formatScore(student.inputScore)}/100`;
+      fields.floatingStudentName.textContent = student.name;
+      fields.floatingStudentMeta.textContent = `${student.department} · ${student.studentId}`;
+      fields.floatingFinalScore.textContent = `최종 ${formatScore(student.finalScore)}`;
+      fields.floatingGrade.textContent = `등급 ${student.grade}`;
+      fields.floatingRank.textContent = `등수 ${student.rank}`;
+      applyGradeClass(fields.floatingGrade, student.grade);
+
+      fields.detailRows.replaceChildren(
+        summaryRow(
+          "IC-PBL",
+          [
+            summaryChip("1차", student.pbl1, 25),
+            summaryChip("2차", student.pbl2, 25),
+            summaryChip("추가", student.bonus),
+            summaryChip("총합", student.pblTotal, 50),
+          ],
+          [
+            summaryAction("1차 상세", "pbl1Section"),
+            summaryAction("2차 상세", "pbl2Section"),
+          ]
+        ),
+        summaryRow(
+          "기말고사",
+          [
+            summaryChip("원점수", student.finalExamRaw, 100),
+            summaryChip("환산", student.finalExamWeighted, 40),
+          ],
+          [summaryAction("상세", "examSection")],
+          "examSection"
+        ),
+        summaryRow(
+          "출석",
+          [
+            summaryChip("감점", student.attendancePenalty),
+            summaryChip("환산", student.attendanceScore, 10),
+          ],
+          [summaryAction("상세", "attendanceSection")],
+          "attendanceSection"
+        ),
+        summaryRow(
+          "최종",
+          [
+            summaryChip("최종 점수", student.finalScore, 100),
+            summaryChip("입력 점수", student.inputScore),
+            summaryChip("등급", student.grade),
+            summaryChip("등수", student.rank),
+          ]
+        )
+      );
+      renderDetailedScores(student);
+      setActiveSection("summarySection");
+      installSectionObserver();
+
+      result.classList.add("visible");
+      updateFloatingStudentBar();
+      message.className = "message";
+      message.textContent = `${student.name} 학생의 성적을 표시했습니다.`;
+    }
+
+    fields.sectionNav.addEventListener("click", (event) => {
+      const button = event.target.closest("button[data-target]");
+      if (button) {
+        scrollToSection(button.dataset.target);
+      }
+    });
+
+    fields.detailRows.addEventListener("click", (event) => {
+      const target = event.target.closest("[data-target]");
+      if (target && fields.detailRows.contains(target)) {
+        scrollToSection(target.dataset.target);
+      }
+    });
+
+    fields.detailRows.addEventListener("keydown", (event) => {
+      if (event.key !== "Enter" && event.key !== " ") {
+        return;
+      }
+
+      const row = event.target.closest("tr[data-target]");
+      if (row) {
+        event.preventDefault();
+        scrollToSection(row.dataset.target);
+      }
+    });
+
+    form.addEventListener("submit", (event) => {
+      event.preventDefault();
+      const student = departmentRecords().find((record) => record.studentId === studentSelect.value);
+      if (!student) {
+        currentStudent = null;
+        result.classList.remove("visible");
+        hideFloatingStudentBar();
+        message.className = "message error";
+        message.textContent = "학생을 선택하세요.";
+        studentSelect.focus();
+        return;
+      }
+      renderStudent(student);
+    });
+
+    departmentSelect.addEventListener("change", () => {
+      populateStudentSelect();
+      currentStudent = null;
+      result.classList.remove("visible");
+      hideFloatingStudentBar();
+      setActiveSection("summarySection");
+      message.className = "message";
+      message.textContent = "학과를 선택한 뒤 학생을 고르세요.";
+    });
+
+    studentSelect.addEventListener("change", () => {
+      const student = departmentRecords().find((record) => record.studentId === studentSelect.value);
+      if (student) {
+        renderStudent(student);
+        return;
+      }
+
+      currentStudent = null;
+      result.classList.remove("visible");
+      hideFloatingStudentBar();
+      setActiveSection("summarySection");
+      message.className = "message";
+      message.textContent = "학과를 선택한 뒤 학생을 고르세요.";
+    });
+
+    clearButton.addEventListener("click", () => {
+      studentSelect.value = "";
+      currentStudent = null;
+      result.classList.remove("visible");
+      hideFloatingStudentBar();
+      setActiveSection("summarySection");
+      message.className = "message";
+      message.textContent = "학과를 선택한 뒤 학생을 고르세요.";
+      studentSelect.focus();
+    });
+
+    populateDepartmentSelect();
+    populateStudentSelect();
+    window.addEventListener("scroll", updateFloatingStudentBar, { passive: true });
+    window.addEventListener("resize", updateFloatingStudentBar);
+  </script>
+</body>
+</html>

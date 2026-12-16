@@ -1,0 +1,2444 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>데이터사이언스 성적 관리</title>
+  <style>
+    :root {
+      color-scheme: light;
+      --bg: #f4f6f8;
+      --panel: #fff;
+      --ink: #172033;
+      --muted: #64748b;
+      --line: #d8dee8;
+      --accent: #1f6feb;
+      --pbl: #5b4fc7;
+      --exam: #b45309;
+      --attendance: #13795b;
+      --final: #334155;
+      --danger: #b91c1c;
+      --shadow: 0 12px 30px rgba(21, 32, 51, 0.08);
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    body {
+      margin: 0;
+      min-width: 980px;
+      min-height: 100vh;
+      color: var(--ink);
+      background: var(--bg);
+      font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    }
+
+    button,
+    input,
+    select {
+      font: inherit;
+    }
+
+    .app-header {
+      position: sticky;
+      top: 0;
+      z-index: 50;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 20px;
+      min-height: 68px;
+      padding: 10px 24px;
+      border-bottom: 1px solid var(--line);
+      background: rgba(255, 255, 255, 0.97);
+      box-shadow: 0 5px 18px rgba(21, 32, 51, 0.06);
+      backdrop-filter: blur(10px);
+    }
+
+    .brand {
+      display: flex;
+      align-items: baseline;
+      gap: 12px;
+      min-width: 0;
+    }
+
+    h1 {
+      margin: 0;
+      font-size: 21px;
+      line-height: 1.2;
+      letter-spacing: 0;
+      white-space: nowrap;
+    }
+
+    .brand-meta {
+      color: var(--muted);
+      font-size: 13px;
+      white-space: nowrap;
+    }
+
+    .header-actions,
+    .filters,
+    .filter-group,
+    .status-strip {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .header-actions {
+      justify-content: end;
+      flex-wrap: wrap;
+    }
+
+    button,
+    .nav-link {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      min-height: 38px;
+      border: 1px solid #cbd5e1;
+      border-radius: 7px;
+      padding: 0 13px;
+      background: #fff;
+      color: #334155;
+      font-weight: 750;
+      text-decoration: none;
+      cursor: pointer;
+      white-space: nowrap;
+    }
+
+    button:hover,
+    .nav-link:hover {
+      border-color: #94a3b8;
+      background: #f8fafc;
+    }
+
+    .primary {
+      border-color: var(--accent);
+      background: var(--accent);
+      color: #fff;
+    }
+
+    .primary:hover {
+      border-color: #1558c7;
+      background: #1558c7;
+    }
+
+    .danger {
+      color: var(--danger);
+    }
+
+    .save-state {
+      min-width: 74px;
+      color: var(--muted);
+      font-size: 12px;
+      font-weight: 750;
+      text-align: right;
+    }
+
+    .save-state.dirty {
+      color: #9a3412;
+    }
+
+    main {
+      padding: 18px 24px 40px;
+    }
+
+    .workspace-toolbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 18px;
+      padding: 12px 14px;
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      background: var(--panel);
+      box-shadow: var(--shadow);
+    }
+
+    .filters {
+      flex-wrap: wrap;
+    }
+
+    .segment {
+      display: inline-flex;
+      padding: 3px;
+      border: 1px solid #cbd5e1;
+      border-radius: 8px;
+      background: #f8fafc;
+    }
+
+    .segment button {
+      min-height: 32px;
+      border: 0;
+      padding: 0 12px;
+      background: transparent;
+      color: #475569;
+    }
+
+    .segment button.active {
+      background: #334155;
+      color: #fff;
+      box-shadow: 0 1px 4px rgba(15, 23, 42, 0.18);
+    }
+
+    .search {
+      width: 230px;
+      min-height: 38px;
+      border: 1px solid #cbd5e1;
+      border-radius: 7px;
+      padding: 0 11px;
+      color: var(--ink);
+      background: #fff;
+      outline: none;
+    }
+
+    .search:focus,
+    .grade-input:focus,
+    .score-input:focus {
+      border-color: var(--accent);
+      box-shadow: 0 0 0 3px rgba(31, 111, 235, 0.13);
+    }
+
+    .check-label {
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      color: #475569;
+      font-size: 13px;
+      font-weight: 700;
+      white-space: nowrap;
+    }
+
+    .check-label input {
+      width: 16px;
+      height: 16px;
+      accent-color: var(--accent);
+    }
+
+    .status-strip {
+      justify-content: end;
+      color: var(--muted);
+      font-size: 13px;
+      white-space: nowrap;
+    }
+
+    .status-item strong {
+      margin-left: 4px;
+      color: var(--ink);
+      font-size: 15px;
+    }
+
+    .status-item + .status-item {
+      padding-left: 10px;
+      border-left: 1px solid var(--line);
+    }
+
+    .grid-wrap {
+      margin-top: 14px;
+      overflow: auto;
+      max-height: calc(100vh - 176px);
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      background: #fff;
+      box-shadow: var(--shadow);
+    }
+
+    table {
+      width: 100%;
+      min-width: 1480px;
+      border-collapse: separate;
+      border-spacing: 0;
+      table-layout: fixed;
+      font-size: 13px;
+    }
+
+    th,
+    td {
+      height: 46px;
+      border-right: 1px solid #e5e9f0;
+      border-bottom: 1px solid #e5e9f0;
+      padding: 6px 7px;
+      text-align: center;
+      vertical-align: middle;
+    }
+
+    th {
+      position: sticky;
+      top: 0;
+      z-index: 10;
+      height: 42px;
+      color: #475569;
+      background: #f8fafc;
+      font-size: 12px;
+      font-weight: 850;
+      white-space: nowrap;
+    }
+
+    tbody tr:hover td {
+      background-color: #f8fbff;
+    }
+
+    tbody tr.changed td {
+      background-color: #fffdf5;
+    }
+
+    tbody tr.changed:hover td {
+      background-color: #fff9e6;
+    }
+
+    .student-col {
+      position: sticky;
+      left: 0;
+      z-index: 7;
+      width: 220px;
+      min-width: 220px;
+      background: #fff;
+      text-align: left;
+      box-shadow: 1px 0 0 #d8dee8;
+    }
+
+    th.student-col {
+      z-index: 20;
+      background: #f8fafc;
+      text-align: center;
+    }
+
+    tr.changed .student-col {
+      background: #fffdf5;
+    }
+
+    .student-name {
+      display: block;
+      color: #0f172a;
+      font-size: 14px;
+      font-weight: 850;
+    }
+
+    .student-meta {
+      display: block;
+      margin-top: 3px;
+      color: var(--muted);
+      font-size: 11px;
+    }
+
+    .score-input,
+    .grade-input {
+      width: 100%;
+      min-height: 32px;
+      border: 1px solid #cbd5e1;
+      border-radius: 6px;
+      padding: 0 7px;
+      color: #172033;
+      background: #fff;
+      text-align: right;
+      outline: none;
+    }
+
+    .grade-input {
+      text-align: center;
+    }
+
+    .score-input.invalid {
+      border-color: #dc2626;
+      background: #fef2f2;
+    }
+
+    .calculated {
+      color: #334155;
+      background: #f8fafc;
+      font-weight: 800;
+    }
+
+    .pbl-head,
+    .pbl-cell {
+      background-color: #f5f5ff;
+      color: var(--pbl);
+    }
+
+    .exam-head,
+    .exam-cell {
+      background-color: #fff7ed;
+      color: var(--exam);
+    }
+
+    .attendance-head,
+    .attendance-cell {
+      background-color: #f0fdf4;
+      color: var(--attendance);
+    }
+
+    .final-head,
+    .final-cell {
+      background-color: #f1f5f9;
+      color: var(--final);
+    }
+
+    .input-head {
+      background-color: #fafafa;
+      color: #52525b;
+    }
+
+    .grade-badge {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      min-width: 36px;
+      min-height: 27px;
+      border-radius: 999px;
+      background: #e4e4e7;
+      color: #27272a;
+      font-weight: 850;
+    }
+
+    .row-state {
+      display: none;
+    }
+
+    tr.changed .row-state {
+      color: #9a3412;
+    }
+
+    .detail-button {
+      min-height: 30px;
+      padding: 0 10px;
+      border-color: #bfdbfe;
+      background: #eff6ff;
+      color: #1558c7;
+      font-size: 12px;
+    }
+
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      z-index: 200;
+      display: grid;
+      place-items: center;
+      padding: 24px;
+      background: rgba(15, 23, 42, 0.5);
+    }
+
+    .modal-backdrop[hidden] {
+      display: none;
+    }
+
+    .modal {
+      display: flex;
+      flex-direction: column;
+      width: min(1180px, calc(100vw - 48px));
+      max-height: calc(100vh - 48px);
+      overflow: hidden;
+      border: 1px solid #cbd5e1;
+      border-radius: 8px;
+      background: #fff;
+      box-shadow: 0 24px 70px rgba(15, 23, 42, 0.32);
+    }
+
+    .modal.team-modal {
+      width: min(1060px, calc(100vw - 48px));
+    }
+
+    .modal.roster-modal {
+      width: min(1100px, calc(100vw - 48px));
+    }
+
+    .modal-header,
+    .modal-footer {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 14px;
+      padding: 14px 18px;
+      border-bottom: 1px solid var(--line);
+      background: #fff;
+    }
+
+    .modal-footer {
+      justify-content: end;
+      border-top: 1px solid var(--line);
+      border-bottom: 0;
+    }
+
+    .modal-title {
+      margin: 0;
+      font-size: 18px;
+      letter-spacing: 0;
+    }
+
+    .modal-subtitle {
+      margin: 4px 0 0;
+      color: var(--muted);
+      font-size: 12px;
+    }
+
+    .modal-body {
+      min-height: 0;
+      overflow: auto;
+      padding: 18px;
+      background: #f8fafc;
+    }
+
+    .editor-tabs {
+      display: flex;
+      gap: 6px;
+      padding: 0 18px 12px;
+      border-bottom: 1px solid var(--line);
+      background: #fff;
+    }
+
+    .editor-tabs button {
+      min-height: 34px;
+      padding: 0 12px;
+    }
+
+    .editor-tabs button.active {
+      border-color: #334155;
+      background: #334155;
+      color: #fff;
+    }
+
+    .editor-panel {
+      display: grid;
+      gap: 14px;
+    }
+
+    .editor-section {
+      padding: 14px;
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      background: #fff;
+    }
+
+    .editor-section-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      margin-bottom: 12px;
+    }
+
+    .editor-section h3 {
+      margin: 0;
+      font-size: 15px;
+      letter-spacing: 0;
+    }
+
+    .field-grid {
+      display: grid;
+      grid-template-columns: repeat(5, minmax(120px, 1fr));
+      gap: 10px;
+    }
+
+    .editor-field label {
+      display: block;
+      margin-bottom: 5px;
+      color: var(--muted);
+      font-size: 12px;
+      font-weight: 750;
+    }
+
+    .editor-field input,
+    .editor-field select,
+    .inline-input {
+      width: 100%;
+      min-height: 36px;
+      border: 1px solid #cbd5e1;
+      border-radius: 6px;
+      padding: 0 9px;
+      color: var(--ink);
+      background: #fff;
+      outline: none;
+    }
+
+    .editor-table-wrap {
+      overflow-x: auto;
+      border: 1px solid var(--line);
+      border-radius: 7px;
+    }
+
+    .editor-table {
+      min-width: 720px;
+      table-layout: auto;
+      font-size: 12px;
+    }
+
+    .editor-table th,
+    .editor-table td {
+      position: static;
+      height: 42px;
+      padding: 5px 7px;
+    }
+
+    .editor-table th {
+      background: #f8fafc;
+    }
+
+    .editor-table .name-cell {
+      min-width: 180px;
+      text-align: left;
+      font-weight: 800;
+    }
+
+    .small-button {
+      min-height: 30px;
+      padding: 0 9px;
+      font-size: 12px;
+    }
+
+    .remove-button {
+      border-color: #fecaca;
+      background: #fff;
+      color: #b91c1c;
+    }
+
+    .team-toolbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      margin-bottom: 12px;
+    }
+
+    .team-name-list {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 8px;
+      margin-bottom: 16px;
+    }
+
+    .team-name-row {
+      display: grid;
+      grid-template-columns: 1fr auto;
+      gap: 7px;
+      padding: 8px;
+      border: 1px solid var(--line);
+      border-radius: 7px;
+      background: #fff;
+    }
+
+    .member-assignment {
+      min-width: 620px;
+    }
+
+    .member-assignment td:first-child {
+      text-align: left;
+      font-weight: 800;
+    }
+
+    .roster-departments {
+      display: grid;
+      grid-template-columns: minmax(240px, 320px) 1fr;
+      gap: 14px;
+    }
+
+    .department-list {
+      display: grid;
+      align-content: start;
+      gap: 7px;
+    }
+
+    .department-row {
+      display: grid;
+      grid-template-columns: 1fr auto auto;
+      gap: 7px;
+    }
+
+    .department-row.active .inline-input {
+      border-color: #334155;
+      box-shadow: 0 0 0 2px rgba(51, 65, 85, 0.12);
+    }
+
+    .department-select-button {
+      min-height: 36px;
+      padding: 0 10px;
+    }
+
+    .roster-table {
+      min-width: 720px;
+    }
+
+    .editor-note {
+      margin: 0;
+      color: var(--muted);
+      font-size: 12px;
+      line-height: 1.5;
+    }
+
+    .empty {
+      padding: 48px;
+      color: var(--muted);
+      text-align: center;
+    }
+
+    .toast {
+      position: fixed;
+      right: 24px;
+      bottom: 24px;
+      z-index: 100;
+      max-width: 360px;
+      padding: 12px 15px;
+      border-radius: 8px;
+      background: #172033;
+      color: #fff;
+      box-shadow: 0 14px 38px rgba(15, 23, 42, 0.24);
+      font-size: 13px;
+      font-weight: 700;
+      opacity: 0;
+      pointer-events: none;
+      transform: translateY(12px);
+      transition: opacity 160ms ease, transform 160ms ease;
+    }
+
+    .toast.visible {
+      opacity: 1;
+      transform: translateY(0);
+    }
+
+    @media (max-width: 1180px) {
+      .app-header {
+        align-items: flex-start;
+        flex-direction: column;
+      }
+
+      .header-actions {
+        justify-content: start;
+      }
+
+      .grid-wrap {
+        max-height: calc(100vh - 232px);
+      }
+    }
+  </style>
+</head>
+<body>
+  <header class="app-header">
+    <div class="brand">
+      <h1>성적 관리</h1>
+      <span class="brand-meta" id="departmentMeta"></span>
+    </div>
+    <div class="header-actions">
+      <span class="save-state" id="saveState">저장됨</span>
+      <a class="nav-link" href="student_grade_lookup.html">학생 조회</a>
+      <button type="button" id="importButton">JSON 불러오기</button>
+      <button type="button" id="exportButton">JSON 내보내기</button>
+      <button type="button" id="rosterManagerButton">학과·학생 관리</button>
+      <button type="button" id="teamManagerButton">PBL 조 관리</button>
+      <button class="danger" type="button" id="resetButton">저장값 초기화</button>
+      <button class="primary" type="button" id="saveButton">브라우저 저장</button>
+      <input id="fileInput" type="file" accept="application/json,.json" hidden>
+    </div>
+  </header>
+
+  <main>
+    <section class="workspace-toolbar" aria-label="성적 입력 도구">
+      <div class="filters">
+        <div class="segment" id="departmentTabs"></div>
+        <input class="search" id="searchInput" type="search" placeholder="이름 또는 학번 검색">
+        <label class="check-label">
+          <input id="changedOnly" type="checkbox">
+          수정 학생만
+        </label>
+      </div>
+      <div class="status-strip">
+        <span class="status-item">표시 <strong id="visibleCount">0</strong></span>
+        <span class="status-item">수정 <strong id="changedCount">0</strong></span>
+        <span class="status-item">평균 <strong id="averageScore">-</strong></span>
+      </div>
+    </section>
+
+    <div class="grid-wrap">
+      <table aria-label="학생별 최종성적 입력표">
+        <colgroup>
+          <col style="width:220px">
+          <col span="3" style="width:92px">
+          <col style="width:98px">
+          <col span="2" style="width:104px">
+          <col style="width:92px">
+          <col style="width:104px">
+          <col style="width:104px">
+          <col style="width:84px">
+          <col style="width:86px">
+          <col style="width:72px">
+        </colgroup>
+        <thead>
+          <tr>
+            <th class="student-col">학생</th>
+            <th class="pbl-head">PBL 1차 /25</th>
+            <th class="pbl-head">PBL 2차 /25</th>
+            <th class="pbl-head">추가</th>
+            <th class="pbl-head">IC-PBL /50</th>
+            <th class="exam-head">기말 원점수 /100</th>
+            <th class="exam-head">기말 환산 /40</th>
+            <th class="attendance-head">출석 /10</th>
+            <th class="final-head">최종 점수 /100</th>
+            <th class="input-head">입력 점수 /100</th>
+            <th>등급</th>
+            <th>등수</th>
+            <th>상세</th>
+          </tr>
+        </thead>
+        <tbody id="gradeRows"></tbody>
+      </table>
+      <div class="empty" id="emptyState" hidden>조건에 맞는 학생이 없습니다.</div>
+    </div>
+  </main>
+
+  <div class="modal-backdrop" id="detailModalBackdrop" hidden>
+    <section class="modal" role="dialog" aria-modal="true" aria-labelledby="detailModalTitle">
+      <header class="modal-header">
+        <div>
+          <h2 class="modal-title" id="detailModalTitle">상세 성적 편집</h2>
+          <p class="modal-subtitle" id="detailModalSubtitle"></p>
+        </div>
+        <button type="button" data-close-modal="detail">닫기</button>
+      </header>
+      <nav class="editor-tabs" id="detailTabs"></nav>
+      <div class="modal-body" id="detailEditorBody"></div>
+      <footer class="modal-footer">
+        <button type="button" data-close-modal="detail">취소</button>
+        <button class="primary" type="button" id="applyDetailButton">상세 변경 적용</button>
+      </footer>
+    </section>
+  </div>
+
+  <div class="modal-backdrop" id="teamModalBackdrop" hidden>
+    <section class="modal team-modal" role="dialog" aria-modal="true" aria-labelledby="teamModalTitle">
+      <header class="modal-header">
+        <div>
+          <h2 class="modal-title" id="teamModalTitle">PBL 조 관리</h2>
+          <p class="modal-subtitle" id="teamModalSubtitle"></p>
+        </div>
+        <button type="button" data-close-modal="team">닫기</button>
+      </header>
+      <nav class="editor-tabs" id="teamRoundTabs"></nav>
+      <div class="modal-body" id="teamEditorBody"></div>
+      <footer class="modal-footer">
+        <button type="button" data-close-modal="team">취소</button>
+        <button class="primary" type="button" id="applyTeamsButton">조 편성 적용</button>
+      </footer>
+    </section>
+  </div>
+
+  <div class="modal-backdrop" id="rosterModalBackdrop" hidden>
+    <section class="modal roster-modal" role="dialog" aria-modal="true" aria-labelledby="rosterModalTitle">
+      <header class="modal-header">
+        <div>
+          <h2 class="modal-title" id="rosterModalTitle">학과·학생 관리</h2>
+          <p class="modal-subtitle">학과별 학생 명단은 서로 독립적으로 관리됩니다.</p>
+        </div>
+        <button type="button" data-close-modal="roster">닫기</button>
+      </header>
+      <div class="modal-body" id="rosterEditorBody"></div>
+      <footer class="modal-footer">
+        <button type="button" data-close-modal="roster">취소</button>
+        <button class="primary" type="button" id="applyRosterButton">학과·학생 적용</button>
+      </footer>
+    </section>
+  </div>
+
+  <div class="toast" id="toast" role="status"></div>
+  <script id="entry-data" type="application/json">[]</script>
+  <script id="department-data" type="application/json">[]</script>
+  <script>
+    const STORAGE_KEY = "datascience-final-grades-v1";
+    const EDITABLE_KEYS = [
+      "pbl1",
+      "pbl2",
+      "bonus",
+      "finalExamRaw",
+      "attendanceScore",
+      "inputScore",
+      "grade",
+    ];
+    const SCORE_FIELDS = {
+      pbl1: { min: 0, max: 25, step: 0.001 },
+      pbl2: { min: 0, max: 25, step: 0.001 },
+      bonus: { min: 0, max: 20, step: 0.001 },
+      finalExamRaw: { min: 0, max: 100, step: 1 },
+      attendanceScore: { min: 0, max: 10, step: 0.1 },
+      inputScore: { min: 0, max: 100, step: 1 },
+    };
+    const GRADE_OPTIONS = ["", "A+", "A0", "B+", "B0", "C+", "C0", "D+", "D0", "F"];
+    const originalRecords = JSON.parse(document.getElementById("entry-data").textContent);
+    const originalDepartments = JSON.parse(document.getElementById("department-data").textContent);
+    const gradeRows = document.getElementById("gradeRows");
+    const emptyState = document.getElementById("emptyState");
+    const departmentTabs = document.getElementById("departmentTabs");
+    const departmentMeta = document.getElementById("departmentMeta");
+    const searchInput = document.getElementById("searchInput");
+    const changedOnly = document.getElementById("changedOnly");
+    const visibleCount = document.getElementById("visibleCount");
+    const changedCount = document.getElementById("changedCount");
+    const averageScore = document.getElementById("averageScore");
+    const saveState = document.getElementById("saveState");
+    const saveButton = document.getElementById("saveButton");
+    const exportButton = document.getElementById("exportButton");
+    const importButton = document.getElementById("importButton");
+    const resetButton = document.getElementById("resetButton");
+    const rosterManagerButton = document.getElementById("rosterManagerButton");
+    const teamManagerButton = document.getElementById("teamManagerButton");
+    const fileInput = document.getElementById("fileInput");
+    const toast = document.getElementById("toast");
+    const detailModalBackdrop = document.getElementById("detailModalBackdrop");
+    const detailModalTitle = document.getElementById("detailModalTitle");
+    const detailModalSubtitle = document.getElementById("detailModalSubtitle");
+    const detailTabs = document.getElementById("detailTabs");
+    const detailEditorBody = document.getElementById("detailEditorBody");
+    const applyDetailButton = document.getElementById("applyDetailButton");
+    const teamModalBackdrop = document.getElementById("teamModalBackdrop");
+    const teamModalSubtitle = document.getElementById("teamModalSubtitle");
+    const teamRoundTabs = document.getElementById("teamRoundTabs");
+    const teamEditorBody = document.getElementById("teamEditorBody");
+    const applyTeamsButton = document.getElementById("applyTeamsButton");
+    const rosterModalBackdrop = document.getElementById("rosterModalBackdrop");
+    const rosterEditorBody = document.getElementById("rosterEditorBody");
+    const applyRosterButton = document.getElementById("applyRosterButton");
+
+    const loadedState = loadState();
+    let records = loadedState.records;
+    let departments = loadedState.departments;
+    let activeDepartment = departments[0] || "";
+    let baseline = snapshot(records);
+    let baselineSignature = stateSignature();
+    let changedIds = new Set();
+    let toastTimer = null;
+    let activeDetailStudentId = "";
+    let activeDetailTab = "pbl1";
+    let detailDraft = null;
+    let activeTeamRound = "composition";
+    let teamDraft = null;
+    let rosterDraft = null;
+    let rosterDepartmentKey = "";
+
+    function clone(value) {
+      return JSON.parse(JSON.stringify(value));
+    }
+
+    function formatScore(value) {
+      if (value === null || value === undefined || value === "" || Number.isNaN(Number(value))) {
+        return "-";
+      }
+      return new Intl.NumberFormat("ko-KR", { maximumFractionDigits: 3 }).format(Number(value));
+    }
+
+    function numeric(value, fallback = 0) {
+      const number = Number(value);
+      return Number.isFinite(number) ? number : fallback;
+    }
+
+    function compactRecord(record) {
+      return {
+        number: record.number,
+        name: record.name,
+        studentId: record.studentId,
+        department: record.department,
+        pbl1: record.pbl1,
+        pbl2: record.pbl2,
+        bonus: record.bonus,
+        pblTotal: record.pblTotal,
+        finalExamRaw: record.finalExamRaw,
+        finalExamWeighted: record.finalExamWeighted,
+        finalExamRank: record.finalExamRank,
+        attendanceScore: record.attendanceScore,
+        finalScore: record.finalScore,
+        inputScore: record.inputScore,
+        grade: record.grade,
+        rank: record.rank,
+        details: clone(record.details || {}),
+      };
+    }
+
+    function mergeSaved(baseRecords, payload) {
+      const savedRecords = Array.isArray(payload) ? payload : payload && payload.records;
+      if (!Array.isArray(savedRecords)) {
+        return clone(baseRecords);
+      }
+
+      const baseById = new Map(baseRecords.map((record) => [record.studentId, record]));
+      return savedRecords.map((record) => ({
+        ...clone(baseById.get(record.studentId) || {}),
+        ...clone(record),
+      }));
+    }
+
+    function loadState() {
+      try {
+        const saved = JSON.parse(localStorage.getItem(STORAGE_KEY) || "null");
+        const loaded = mergeSaved(originalRecords, saved);
+        recalculateAll(loaded);
+        const savedDepartments = saved && Array.isArray(saved.departments)
+          ? saved.departments.filter(Boolean)
+          : originalDepartments;
+        const recordDepartments = loaded.map((record) => record.department).filter(Boolean);
+        return {
+          records: loaded,
+          departments: [...new Set([...savedDepartments, ...recordDepartments])],
+        };
+      } catch (error) {
+        console.warn("저장 데이터를 읽지 못했습니다.", error);
+        const loaded = clone(originalRecords);
+        recalculateAll(loaded);
+        return { records: loaded, departments: clone(originalDepartments) };
+      }
+    }
+
+    function recalculateRecord(record) {
+      record.pblTotal = numeric(record.pbl1) + numeric(record.pbl2) + numeric(record.bonus);
+      record.finalExamWeighted = numeric(record.finalExamRaw) * 0.4;
+      record.finalScore = record.pblTotal + record.finalExamWeighted + numeric(record.attendanceScore);
+    }
+
+    function recalculateRanks(targetRecords) {
+      const departments = [...new Set(targetRecords.map((record) => record.department))];
+      departments.forEach((department) => {
+        const departmentRecords = targetRecords.filter((record) => record.department === department);
+        departmentRecords.forEach((record) => {
+          record.rank = 1 + departmentRecords.filter(
+            (other) => numeric(other.finalScore) > numeric(record.finalScore)
+          ).length;
+          record.finalExamRank = 1 + departmentRecords.filter(
+            (other) => numeric(other.finalExamRaw) > numeric(record.finalExamRaw)
+          ).length;
+        });
+      });
+    }
+
+    function recalculateAll(targetRecords = records) {
+      targetRecords.forEach(recalculateRecord);
+      recalculateRanks(targetRecords);
+    }
+
+    function snapshot(targetRecords) {
+      return new Map(targetRecords.map((record) => [
+        record.studentId,
+        JSON.stringify(compactRecord(record)),
+      ]));
+    }
+
+    function stateSignature() {
+      return JSON.stringify({
+        departments,
+        records: records.map(compactRecord),
+      });
+    }
+
+    function refreshChangedState() {
+      changedIds = new Set(
+        records
+          .filter((record) => baseline.get(record.studentId) !== JSON.stringify(compactRecord(record)))
+          .map((record) => record.studentId)
+      );
+      const dirty = stateSignature() !== baselineSignature;
+      saveState.textContent = dirty ? `미저장 ${Math.max(changedIds.size, 1)}건` : "저장됨";
+      saveState.classList.toggle("dirty", dirty);
+    }
+
+    function filteredRecords() {
+      const query = searchInput.value.trim().toLowerCase();
+      return records.filter((record) => {
+        if (record.department !== activeDepartment) return false;
+        if (changedOnly.checked && !changedIds.has(record.studentId)) return false;
+        if (!query) return true;
+        return record.name.toLowerCase().includes(query) || record.studentId.includes(query);
+      });
+    }
+
+    function makeScoreInput(record, key) {
+      const config = SCORE_FIELDS[key];
+      return `<input class="score-input" type="number" data-field="${key}" value="${numeric(record[key])}" min="${config.min}" max="${config.max}" step="${config.step}" aria-label="${record.name} ${key}">`;
+    }
+
+    function makeGradeSelect(record) {
+      const options = GRADE_OPTIONS.map((grade) => {
+        const label = grade || "선택";
+        return `<option value="${grade}"${record.grade === grade ? " selected" : ""}>${label}</option>`;
+      }).join("");
+      return `<select class="grade-input" data-field="grade" aria-label="${record.name} 등급">${options}</select>`;
+    }
+
+    function scoreEditor(value, attributes = "") {
+      const displayValue = value === null || value === undefined ? "" : value;
+      return `<input class="inline-input" type="number" value="${displayValue}" step="0.001" ${attributes}>`;
+    }
+
+    function textEditor(value, attributes = "") {
+      const displayValue = value === null || value === undefined ? "" : String(value);
+      return `<input class="inline-input" type="text" value="${displayValue.replace(/"/g, "&quot;")}" ${attributes}>`;
+    }
+
+    function detailFor(record, key) {
+      record.details = record.details || {};
+      if (!record.details[key]) {
+        if (key === "finalExam") {
+          record.details[key] = { questions: [], totalScore: 0, convertedScore: 0, rank: null };
+        } else if (key === "attendance") {
+          record.details[key] = { entries: [], penaltyLabel: "감점", penalty: 0, finalScore: 10 };
+        } else {
+          record.details[key] = {
+            sheetName: key === "pbl1" ? "PBL 1차" : "PBL 2차",
+            team: "미배정",
+            teamMembers: [],
+            taskPlanScore: null,
+            teamEvaluationAverage: 0,
+            professorScore: 0,
+            peerEvaluationAverage: 0,
+            finalScore: 0,
+            teamScores: [],
+            peerScores: [],
+          };
+        }
+      }
+      return record.details[key];
+    }
+
+    function renderDetailTabs() {
+      const tabs = [
+        ["pbl1", "IC-PBL 1차"],
+        ["pbl2", "IC-PBL 2차"],
+        ["finalExam", "기말고사"],
+        ["attendance", "출석"],
+      ];
+      detailTabs.replaceChildren(...tabs.map(([key, label]) => {
+        const button = document.createElement("button");
+        button.type = "button";
+        button.dataset.detailTab = key;
+        button.textContent = label;
+        button.classList.toggle("active", key === activeDetailTab);
+        return button;
+      }));
+    }
+
+    function renderPblEditor(detail, round) {
+      const roundLabel = round === "pbl1" ? "1차" : "2차";
+      const finalScore = numeric(detail.teamEvaluationAverage)
+        + numeric(detail.professorScore)
+        + numeric(detail.peerEvaluationAverage);
+      return `
+        <div class="editor-panel" data-panel="${round}">
+          <section class="editor-section">
+            <div class="editor-section-head">
+              <h3>IC-PBL ${roundLabel} 점수 요약</h3>
+              <span class="grade-badge">최종 ${formatScore(finalScore)}/25</span>
+            </div>
+            <div class="field-grid">
+              <div class="editor-field">
+                <label>소속 조</label>
+                <input value="${String(detail.team || "미배정").replace(/"/g, "&quot;")}" disabled>
+              </div>
+              <div class="editor-field">
+                <label>조별평가 합 /10</label>
+                <input value="${formatScore(detail.teamEvaluationAverage)}" disabled>
+              </div>
+              <div class="editor-field">
+                <label>교수님 평가 /5</label>
+                <input value="${formatScore(detail.professorScore)}" disabled>
+              </div>
+              <div class="editor-field">
+                <label>동료평가 합 /10</label>
+                <input value="${formatScore(detail.peerEvaluationAverage)}" disabled>
+              </div>
+            </div>
+            <p class="editor-note" style="margin-top:10px">조 편성과 조별평가는 상단의 PBL 조 관리에서 학과·조 단위로 입력합니다.</p>
+          </section>
+
+          <section class="editor-section">
+            <div class="editor-section-head">
+              <h3>동료평가 점수</h3>
+              <span class="modal-subtitle">현재 조 구성원 기준으로 자동 생성됩니다.</span>
+            </div>
+            <div class="editor-table-wrap">
+              <table class="editor-table">
+                <thead><tr><th>동료</th><th>내가 받은 점수</th><th>내가 준 점수</th></tr></thead>
+                <tbody>
+                  ${(detail.peerScores || []).map((score, index) => `
+                    <tr data-peer-score-index="${index}">
+                      <td class="name-cell">${score.name}</td>
+                      <td>${scoreEditor(score.received, 'data-peer-score-field="received"')}</td>
+                      <td>${scoreEditor(score.given, 'data-peer-score-field="given"')}</td>
+                    </tr>
+                  `).join("") || '<tr><td colspan="3">같은 조 동료가 없습니다.</td></tr>'}
+                </tbody>
+              </table>
+            </div>
+          </section>
+        </div>
+      `;
+    }
+
+    function renderExamEditor(detail) {
+      const total = (detail.questions || []).reduce((sum, question) => sum + numeric(question.score), 0);
+      return `
+        <div class="editor-panel" data-panel="finalExam">
+          <section class="editor-section">
+            <div class="editor-section-head">
+              <h3>기말고사 문항별 점수</h3>
+              <div>
+                <span class="grade-badge">총합 ${formatScore(total)}/100</span>
+                <span class="grade-badge">환산 ${formatScore(total * 0.4)}/40</span>
+                <button class="small-button" type="button" data-add-question>문항 추가</button>
+              </div>
+            </div>
+            <div class="editor-table-wrap">
+              <table class="editor-table">
+                <thead><tr><th>문항명</th><th>점수</th><th>관리</th></tr></thead>
+                <tbody>
+                  ${(detail.questions || []).map((question, index) => `
+                    <tr data-question-index="${index}">
+                      <td>${textEditor(question.label, 'data-question-field="label"')}</td>
+                      <td>${scoreEditor(question.score, 'data-question-field="score" min="0"')}</td>
+                      <td><button class="small-button remove-button" type="button" data-remove-question="${index}">삭제</button></td>
+                    </tr>
+                  `).join("") || '<tr><td colspan="3">문항을 추가하세요.</td></tr>'}
+                </tbody>
+              </table>
+            </div>
+          </section>
+        </div>
+      `;
+    }
+
+    function renderAttendanceEditor(detail) {
+      return `
+        <div class="editor-panel" data-panel="attendance">
+          <section class="editor-section">
+            <div class="editor-section-head">
+              <h3>출석 기록</h3>
+              <button class="small-button" type="button" data-add-attendance>출석 항목 추가</button>
+            </div>
+            <div class="field-grid" style="grid-template-columns:repeat(3,minmax(140px,1fr));margin-bottom:12px">
+              <div class="editor-field">
+                <label>감점 항목명</label>
+                ${textEditor(detail.penaltyLabel, 'data-attendance-field="penaltyLabel"')}
+              </div>
+              <div class="editor-field">
+                <label>감점</label>
+                ${scoreEditor(detail.penalty, 'data-attendance-field="penalty"')}
+              </div>
+              <div class="editor-field">
+                <label>최종 출석 점수 /10</label>
+                ${scoreEditor(detail.finalScore, 'data-attendance-field="finalScore" min="0" max="10"')}
+              </div>
+            </div>
+            <div class="editor-table-wrap">
+              <table class="editor-table">
+                <thead><tr><th>날짜/항목</th><th>기록</th><th>관리</th></tr></thead>
+                <tbody>
+                  ${(detail.entries || []).map((entry, index) => `
+                    <tr data-attendance-index="${index}">
+                      <td>${textEditor(entry.date, 'data-attendance-entry-field="date"')}</td>
+                      <td>${textEditor(entry.status, 'data-attendance-entry-field="status"')}</td>
+                      <td><button class="small-button remove-button" type="button" data-remove-attendance="${index}">삭제</button></td>
+                    </tr>
+                  `).join("") || '<tr><td colspan="3">출석 항목을 추가하세요.</td></tr>'}
+                </tbody>
+              </table>
+            </div>
+          </section>
+        </div>
+      `;
+    }
+
+    function captureDetailPanel() {
+      if (!detailDraft) return;
+      const panel = detailEditorBody.querySelector("[data-panel]");
+      if (!panel) return;
+      const key = panel.dataset.panel;
+      const detail = detailDraft[key];
+
+      if (key === "pbl1" || key === "pbl2") {
+        panel.querySelectorAll("[data-peer-score-index]").forEach((row) => {
+          const score = detail.peerScores[Number(row.dataset.peerScoreIndex)];
+          row.querySelectorAll("[data-peer-score-field]").forEach((input) => {
+            score[input.dataset.peerScoreField] = input.value === "" ? null : numeric(input.value);
+          });
+        });
+        const received = detail.peerScores
+          .map((score) => score.received)
+          .filter((value) => value !== null && value !== undefined && value !== "");
+        detail.peerEvaluationAverage = received.length
+          ? received.reduce((sum, value) => sum + numeric(value), 0) / received.length
+          : 0;
+        detail.finalScore = numeric(detail.teamEvaluationAverage)
+          + numeric(detail.professorScore)
+          + numeric(detail.peerEvaluationAverage);
+      } else if (key === "finalExam") {
+        panel.querySelectorAll("[data-question-index]").forEach((row) => {
+          const question = detail.questions[Number(row.dataset.questionIndex)];
+          row.querySelectorAll("[data-question-field]").forEach((input) => {
+            question[input.dataset.questionField] = input.dataset.questionField === "score"
+              ? numeric(input.value)
+              : input.value.trim();
+          });
+        });
+        detail.totalScore = detail.questions.reduce((sum, question) => sum + numeric(question.score), 0);
+        detail.convertedScore = detail.totalScore * 0.4;
+      } else if (key === "attendance") {
+        panel.querySelectorAll("[data-attendance-field]").forEach((input) => {
+          const field = input.dataset.attendanceField;
+          detail[field] = field === "penaltyLabel" ? input.value : numeric(input.value);
+        });
+        panel.querySelectorAll("[data-attendance-index]").forEach((row) => {
+          const entry = detail.entries[Number(row.dataset.attendanceIndex)];
+          row.querySelectorAll("[data-attendance-entry-field]").forEach((input) => {
+            entry[input.dataset.attendanceEntryField] = input.value;
+          });
+        });
+      }
+    }
+
+    function renderDetailPanel() {
+      renderDetailTabs();
+      const detail = detailDraft[activeDetailTab];
+      if (activeDetailTab === "pbl1" || activeDetailTab === "pbl2") {
+        detailEditorBody.innerHTML = renderPblEditor(detail, activeDetailTab);
+      } else if (activeDetailTab === "finalExam") {
+        detailEditorBody.innerHTML = renderExamEditor(detail);
+      } else {
+        detailEditorBody.innerHTML = renderAttendanceEditor(detail);
+      }
+    }
+
+    function openDetailEditor(studentId) {
+      const record = records.find((item) => item.studentId === studentId);
+      if (!record) return;
+      normalizePeerLists(record.department);
+      activeDetailStudentId = studentId;
+      activeDetailTab = "pbl1";
+      detailDraft = {
+        pbl1: clone(detailFor(record, "pbl1")),
+        pbl2: clone(detailFor(record, "pbl2")),
+        finalExam: clone(detailFor(record, "finalExam")),
+        attendance: clone(detailFor(record, "attendance")),
+      };
+      detailModalTitle.textContent = `${record.name} 상세 성적 편집`;
+      detailModalSubtitle.textContent = `${record.department} · ${record.studentId}`;
+      renderDetailPanel();
+      detailModalBackdrop.hidden = false;
+    }
+
+    function closeDetailEditor() {
+      detailModalBackdrop.hidden = true;
+      activeDetailStudentId = "";
+      detailDraft = null;
+    }
+
+    function syncPblDetail(record, round, editedDetail) {
+      const team = editedDetail.team;
+      const hasAssignedTeam = team && team !== "미배정" && team !== "세부 행 없음";
+      const sameTeam = hasAssignedTeam
+        ? records.filter((item) =>
+            item.department === record.department && detailFor(item, round).team === team
+          )
+        : [record];
+      const currentDetail = detailFor(record, round);
+      currentDetail.peerEvaluationAverage = editedDetail.peerEvaluationAverage;
+      currentDetail.peerScores = clone(editedDetail.peerScores);
+
+      currentDetail.peerScores.forEach((score) => {
+        const peer = sameTeam.find((item) => item.name === score.name);
+        if (!peer) return;
+        const peerDetail = detailFor(peer, round);
+        let counterpart = peerDetail.peerScores.find((item) => item.name === record.name);
+        if (!counterpart) {
+          counterpart = { name: record.name, received: null, given: null };
+          peerDetail.peerScores.push(counterpart);
+        }
+        counterpart.received = score.given;
+        counterpart.given = score.received;
+      });
+
+      sameTeam.forEach((member) => {
+        const memberDetail = detailFor(member, round);
+        const received = memberDetail.peerScores
+          .map((score) => score.received)
+          .filter((value) => value !== null && value !== undefined && value !== "");
+        memberDetail.peerEvaluationAverage = received.length
+          ? received.reduce((sum, value) => sum + numeric(value), 0) / received.length
+          : 0;
+        memberDetail.finalScore = numeric(memberDetail.teamEvaluationAverage)
+          + numeric(memberDetail.professorScore)
+          + numeric(memberDetail.peerEvaluationAverage);
+        member[round] = memberDetail.finalScore;
+      });
+    }
+
+    function applyDetailChanges() {
+      captureDetailPanel();
+      const record = records.find((item) => item.studentId === activeDetailStudentId);
+      if (!record || !detailDraft) return;
+
+      syncPblDetail(record, "pbl1", detailDraft.pbl1);
+      syncPblDetail(record, "pbl2", detailDraft.pbl2);
+      record.details.finalExam = clone(detailDraft.finalExam);
+      record.finalExamRaw = numeric(detailDraft.finalExam.totalScore);
+      record.finalExamWeighted = record.finalExamRaw * 0.4;
+      record.details.attendance = clone(detailDraft.attendance);
+      record.attendanceScore = numeric(detailDraft.attendance.finalScore);
+      recalculateAll();
+      records.forEach((item) => {
+        const exam = detailFor(item, "finalExam");
+        exam.rank = item.finalExamRank;
+        exam.totalScore = item.finalExamRaw;
+        exam.convertedScore = item.finalExamWeighted;
+      });
+      refreshChangedState();
+      renderRows();
+      closeDetailEditor();
+      showToast("상세 성적 변경을 적용했습니다.");
+    }
+
+    function buildTeamDraft() {
+      const departmentRecords = records.filter((record) => record.department === activeDepartment);
+      const teamNames = [];
+      ["pbl1", "pbl2"].forEach((round) => {
+        departmentRecords.forEach((record) => {
+          const team = detailFor(record, round).team;
+          if (team && team !== "미배정" && team !== "세부 행 없음" && !teamNames.includes(team)) {
+            teamNames.push(team);
+          }
+        });
+      });
+      const teams = teamNames.map((name, index) => ({
+        id: `team-${index}`,
+        name,
+        originalName: name,
+      }));
+      const teamIdByName = new Map(teams.map((team) => [team.name, team.id]));
+      const assignments = {};
+      departmentRecords.forEach((record) => {
+        const pbl1Team = detailFor(record, "pbl1").team;
+        const pbl2Team = detailFor(record, "pbl2").team;
+        assignments[record.studentId] = teamIdByName.get(pbl1Team)
+          || teamIdByName.get(pbl2Team)
+          || "";
+      });
+
+      const roundData = {};
+      ["pbl1", "pbl2"].forEach((round) => {
+        const sourceDetails = {};
+        const metadata = {};
+        const matrix = {};
+        departmentRecords.forEach((record) => {
+          sourceDetails[record.studentId] = clone(detailFor(record, round));
+        });
+        teams.forEach((team) => {
+          const member = departmentRecords.find((record) => assignments[record.studentId] === team.id);
+          const detail = member ? sourceDetails[member.studentId] : null;
+          metadata[team.id] = {
+            taskPlanScore: detail ? detail.taskPlanScore : null,
+            professorScore: detail ? detail.professorScore : 0,
+          };
+          matrix[team.id] = {};
+          if (detail) {
+            (detail.teamScores || []).forEach((score) => {
+              const otherId = teamIdByName.get(score.team);
+              if (otherId) matrix[team.id][otherId] = score.given;
+            });
+          }
+        });
+        roundData[round] = { sourceDetails, metadata, matrix };
+      });
+      return {
+        teams,
+        assignments,
+        originalAssignments: clone(assignments),
+        roundData,
+      };
+    }
+
+    function captureTeamEditor() {
+      if (!teamDraft) return;
+      if (activeTeamRound === "composition") {
+        teamEditorBody.querySelectorAll("[data-team-name]").forEach((input) => {
+          const team = teamDraft.teams.find((item) => item.id === input.dataset.teamName);
+          if (team) team.name = input.value.trim();
+        });
+        teamEditorBody.querySelectorAll("[data-member-team]").forEach((select) => {
+          teamDraft.assignments[select.dataset.memberTeam] = select.value;
+        });
+        return;
+      }
+
+      const round = teamDraft.roundData[activeTeamRound];
+      teamEditorBody.querySelectorAll("[data-team-meta]").forEach((input) => {
+        const metadata = round.metadata[input.dataset.teamMeta];
+        metadata[input.dataset.metaField] = input.value === "" ? null : numeric(input.value);
+      });
+      teamEditorBody.querySelectorAll("[data-matrix-from]").forEach((input) => {
+        const from = input.dataset.matrixFrom;
+        const to = input.dataset.matrixTo;
+        round.matrix[from] = round.matrix[from] || {};
+        round.matrix[from][to] = input.value === "" ? null : numeric(input.value);
+      });
+    }
+
+    function receivedTeamAverage(roundKey, teamId) {
+      const values = teamDraft.teams
+        .filter((team) => team.id !== teamId)
+        .map((team) => (teamDraft.roundData[roundKey].matrix[team.id] || {})[teamId])
+        .filter((value) => value !== null && value !== undefined && value !== "");
+      return values.length
+        ? values.reduce((sum, value) => sum + numeric(value), 0) / values.length
+        : 0;
+    }
+
+    function renderTeamRoundTabs() {
+      const tabs = [
+        ["composition", "조 구성"],
+        ["pbl1", "1차 조별평가"],
+        ["pbl2", "2차 조별평가"],
+      ];
+      teamRoundTabs.replaceChildren(...tabs.map(([key, label]) => {
+        const button = document.createElement("button");
+        button.type = "button";
+        button.dataset.teamRound = key;
+        button.textContent = label;
+        button.classList.toggle("active", key === activeTeamRound);
+        return button;
+      }));
+    }
+
+    function renderTeamComposition() {
+      const departmentRecords = records.filter((record) => record.department === activeDepartment);
+      const optionHtml = (selectedId) => [
+        `<option value=""${selectedId ? "" : " selected"}>미배정</option>`,
+        ...teamDraft.teams.map((team) =>
+          `<option value="${team.id}"${selectedId === team.id ? " selected" : ""}>${team.name}</option>`
+        ),
+      ].join("");
+      return `
+        <div class="team-toolbar">
+          <p class="editor-note">이 조 구성은 IC-PBL 1차와 2차에 공통으로 적용됩니다.</p>
+          <button type="button" data-add-team>조 추가</button>
+        </div>
+        <div class="team-name-list">
+          ${teamDraft.teams.map((team) => `
+            <div class="team-name-row">
+              ${textEditor(team.name, `data-team-name="${team.id}"`)}
+              <button class="small-button remove-button" type="button" data-delete-team="${team.id}">삭제</button>
+            </div>
+          `).join("") || '<p class="editor-note">등록된 조가 없습니다.</p>'}
+        </div>
+        <section class="editor-section">
+          <div class="editor-section-head">
+            <h3>학생별 조 배정</h3>
+            <span class="modal-subtitle">1·2차가 같은 배정을 공유합니다.</span>
+          </div>
+          <div class="editor-table-wrap">
+            <table class="editor-table member-assignment">
+              <thead><tr><th>학생</th><th>학번</th><th>배정 조</th></tr></thead>
+              <tbody>
+                ${departmentRecords.map((record) => `
+                  <tr>
+                    <td>${record.name}</td>
+                    <td>${record.studentId}</td>
+                    <td>
+                      <select class="inline-input" data-member-team="${record.studentId}">
+                        ${optionHtml(teamDraft.assignments[record.studentId])}
+                      </select>
+                    </td>
+                  </tr>
+                `).join("") || '<tr><td colspan="3">학생을 먼저 추가하세요.</td></tr>'}
+              </tbody>
+            </table>
+          </div>
+        </section>
+      `;
+    }
+
+    function renderTeamScoreEditor(roundKey) {
+      const round = teamDraft.roundData[roundKey];
+      const roundLabel = roundKey === "pbl1" ? "1차" : "2차";
+      return `
+        <div class="editor-panel">
+          <section class="editor-section">
+            <div class="editor-section-head">
+              <h3>${roundLabel} 조별 공통 점수</h3>
+              <span class="modal-subtitle">조별평가 합은 아래 평가 행렬의 받은 점수 평균입니다.</span>
+            </div>
+            <div class="editor-table-wrap">
+              <table class="editor-table">
+                <thead><tr><th>조</th><th>과제수행</th><th>교수님 평가 /5</th><th>조별평가 합 /10</th></tr></thead>
+                <tbody>
+                  ${teamDraft.teams.map((team) => `
+                    <tr>
+                      <td class="name-cell">${team.name}</td>
+                      <td>${scoreEditor(round.metadata[team.id].taskPlanScore, `data-team-meta="${team.id}" data-meta-field="taskPlanScore"`)}</td>
+                      <td>${scoreEditor(round.metadata[team.id].professorScore, `data-team-meta="${team.id}" data-meta-field="professorScore" min="0" max="5"`)}</td>
+                      <td class="calculated">${formatScore(receivedTeamAverage(roundKey, team.id))}</td>
+                    </tr>
+                  `).join("") || '<tr><td colspan="4">조를 먼저 추가하세요.</td></tr>'}
+                </tbody>
+              </table>
+            </div>
+          </section>
+          <section class="editor-section">
+            <div class="editor-section-head">
+              <h3>${roundLabel} 조별평가 행렬</h3>
+              <span class="modal-subtitle">가로 행의 조가 세로 열의 조에게 준 점수입니다.</span>
+            </div>
+            <div class="editor-table-wrap">
+              <table class="editor-table">
+                <thead>
+                  <tr>
+                    <th>평가한 조 ＼ 평가받은 조</th>
+                    ${teamDraft.teams.map((team) => `<th>${team.name}</th>`).join("")}
+                  </tr>
+                </thead>
+                <tbody>
+                  ${teamDraft.teams.map((fromTeam) => `
+                    <tr>
+                      <td class="name-cell">${fromTeam.name}</td>
+                      ${teamDraft.teams.map((toTeam) => fromTeam.id === toTeam.id
+                        ? '<td class="calculated">-</td>'
+                        : `<td>${scoreEditor(
+                            (round.matrix[fromTeam.id] || {})[toTeam.id],
+                            `data-matrix-from="${fromTeam.id}" data-matrix-to="${toTeam.id}" min="0" max="10"`
+                          )}</td>`
+                      ).join("")}
+                    </tr>
+                  `).join("") || '<tr><td>조를 먼저 추가하세요.</td></tr>'}
+                </tbody>
+              </table>
+            </div>
+          </section>
+        </div>
+      `;
+    }
+
+    function renderTeamEditor() {
+      renderTeamRoundTabs();
+      teamEditorBody.innerHTML = activeTeamRound === "composition"
+        ? renderTeamComposition()
+        : renderTeamScoreEditor(activeTeamRound);
+      const label = activeTeamRound === "composition"
+        ? "공통 조 구성"
+        : activeTeamRound === "pbl1" ? "IC-PBL 1차" : "IC-PBL 2차";
+      teamModalSubtitle.textContent = `${activeDepartment} · ${label}`;
+    }
+
+    function openTeamManager() {
+      if (!activeDepartment) {
+        showToast("학과를 먼저 추가하세요.");
+        return;
+      }
+      activeTeamRound = "composition";
+      teamDraft = buildTeamDraft();
+      renderTeamEditor();
+      teamModalBackdrop.hidden = false;
+    }
+
+    function closeTeamManager() {
+      teamModalBackdrop.hidden = true;
+      teamDraft = null;
+    }
+
+    function addTeamToDraft() {
+      captureTeamEditor();
+      const index = teamDraft.teams.length + 1;
+      const id = `new-${Date.now()}-${index}`;
+      teamDraft.teams.push({ id, name: `새 조 ${index}`, originalName: "" });
+      ["pbl1", "pbl2"].forEach((roundKey) => {
+        const round = teamDraft.roundData[roundKey];
+        round.metadata[id] = { taskPlanScore: null, professorScore: 0 };
+        round.matrix[id] = {};
+      });
+      renderTeamEditor();
+    }
+
+    function deleteTeamFromDraft(teamId) {
+      captureTeamEditor();
+      teamDraft.teams = teamDraft.teams.filter((team) => team.id !== teamId);
+      Object.keys(teamDraft.assignments).forEach((studentId) => {
+        if (teamDraft.assignments[studentId] === teamId) teamDraft.assignments[studentId] = "";
+      });
+      ["pbl1", "pbl2"].forEach((roundKey) => {
+        const round = teamDraft.roundData[roundKey];
+        delete round.metadata[teamId];
+        delete round.matrix[teamId];
+        Object.values(round.matrix).forEach((scores) => delete scores[teamId]);
+      });
+      renderTeamEditor();
+    }
+
+    function applyTeamRound(roundKey) {
+      const round = teamDraft.roundData[roundKey];
+      const departmentRecords = records.filter((record) => record.department === activeDepartment);
+      const teamById = new Map(teamDraft.teams.map((team) => [team.id, team]));
+      const membersByTeam = new Map(teamDraft.teams.map((team) => [team.id, []]));
+      departmentRecords.forEach((record) => {
+        const teamId = teamDraft.assignments[record.studentId];
+        if (membersByTeam.has(teamId)) membersByTeam.get(teamId).push(record);
+      });
+
+      departmentRecords.forEach((record) => {
+        const teamId = teamDraft.assignments[record.studentId];
+        const team = teamById.get(teamId);
+        const source = round.sourceDetails[record.studentId] || {};
+        const detail = detailFor(record, roundKey);
+        if (!team) {
+          Object.assign(detail, buildEmptyPblDetail(roundKey));
+          record[roundKey] = 0;
+          return;
+        }
+        const members = membersByTeam.get(teamId);
+        const movedTeam = teamDraft.originalAssignments[record.studentId] !== teamId;
+        detail.team = team.name;
+        detail.teamMembers = members.map((member) => member.name);
+        detail.taskPlanScore = round.metadata[teamId].taskPlanScore;
+        detail.professorScore = numeric(round.metadata[teamId].professorScore);
+        detail.teamEvaluationAverage = receivedTeamAverage(roundKey, teamId);
+        detail.teamScores = teamDraft.teams
+          .filter((other) => other.id !== teamId)
+          .map((other) => ({
+            team: other.name,
+            received: (round.matrix[other.id] || {})[teamId] === undefined
+              ? null
+              : (round.matrix[other.id] || {})[teamId],
+            given: (round.matrix[teamId] || {})[other.id] === undefined
+              ? null
+              : (round.matrix[teamId] || {})[other.id],
+          }));
+        const oldPeerByName = new Map(
+          (movedTeam ? [] : source.peerScores || []).map((score) => [score.name, score])
+        );
+        detail.peerScores = members
+          .filter((member) => member.studentId !== record.studentId)
+          .map((member) => {
+            const existing = oldPeerByName.get(member.name) || {};
+            return {
+              name: member.name,
+              received: existing.received === undefined ? null : existing.received,
+              given: existing.given === undefined ? null : existing.given,
+            };
+          });
+        const receivedPeer = detail.peerScores
+          .map((score) => score.received)
+          .filter((value) => value !== null && value !== undefined && value !== "");
+        detail.peerEvaluationAverage = receivedPeer.length
+          ? receivedPeer.reduce((sum, value) => sum + numeric(value), 0) / receivedPeer.length
+          : 0;
+        detail.finalScore = numeric(detail.teamEvaluationAverage)
+          + numeric(detail.professorScore)
+          + numeric(detail.peerEvaluationAverage);
+        record[roundKey] = detail.finalScore;
+      });
+    }
+
+    function applyTeamChanges() {
+      captureTeamEditor();
+      const names = teamDraft.teams.map((team) => team.name);
+      if (names.some((name) => !name)) {
+        showToast("모든 조 이름을 입력하세요.");
+        return;
+      }
+      if (new Set(names).size !== names.length) {
+        showToast("조 이름은 서로 달라야 합니다.");
+        return;
+      }
+      applyTeamRound("pbl1");
+      applyTeamRound("pbl2");
+      normalizePeerLists(activeDepartment);
+      recalculateAll();
+      refreshChangedState();
+      renderRows();
+      closeTeamManager();
+      showToast("공통 조 구성과 차수별 조별평가를 적용했습니다.");
+    }
+
+    function buildEmptyPblDetail(round) {
+      return {
+        sheetName: round === "pbl1" ? "PBL 1차" : "PBL 2차",
+        team: "미배정",
+        teamMembers: [],
+        taskPlanScore: null,
+        teamEvaluationAverage: 0,
+        professorScore: 0,
+        peerEvaluationAverage: 0,
+        finalScore: 0,
+        teamScores: [],
+        peerScores: [],
+      };
+    }
+
+    function createStudentRecord(department, name, studentId, number, templateDepartment = department) {
+      const template = records.find((record) => record.department === templateDepartment);
+      const examQuestions = template
+        ? detailFor(template, "finalExam").questions.map((question) => ({
+            label: question.label,
+            score: 0,
+          }))
+        : [];
+      const attendanceEntries = template
+        ? detailFor(template, "attendance").entries.map((entry) => ({
+            date: entry.date,
+            status: "",
+          }))
+        : [];
+      return {
+        number: number || "",
+        name,
+        studentId,
+        department,
+        pbl1: 0,
+        pbl2: 0,
+        bonus: 0,
+        pblTotal: 0,
+        finalExamRaw: 0,
+        finalExamWeighted: 0,
+        finalExamRank: null,
+        attendanceScore: 10,
+        finalScore: 10,
+        inputScore: 0,
+        grade: "",
+        rank: null,
+        details: {
+          pbl1: buildEmptyPblDetail("pbl1"),
+          pbl2: buildEmptyPblDetail("pbl2"),
+          finalExam: {
+            questions: examQuestions,
+            totalScore: 0,
+            convertedScore: 0,
+            rank: null,
+          },
+          attendance: {
+            entries: attendanceEntries,
+            penaltyLabel: "감점",
+            penalty: 0,
+            finalScore: 10,
+          },
+        },
+      };
+    }
+
+    function normalizePeerLists(department) {
+      ["pbl1", "pbl2"].forEach((round) => {
+        const departmentRecords = records.filter((record) => record.department === department);
+        departmentRecords.forEach((record) => {
+          const detail = detailFor(record, round);
+          const team = detail.team;
+          const members = team && team !== "미배정" && team !== "세부 행 없음"
+            ? departmentRecords.filter((other) => detailFor(other, round).team === team)
+            : [record];
+          const oldScores = new Map((detail.peerScores || []).map((score) => [score.name, score]));
+          detail.teamMembers = members.length > 1 ? members.map((member) => member.name) : [];
+          detail.peerScores = members
+            .filter((member) => member.studentId !== record.studentId)
+            .map((member) => {
+              const existing = oldScores.get(member.name) || {};
+              return {
+                name: member.name,
+                received: existing.received === undefined ? null : existing.received,
+                given: existing.given === undefined ? null : existing.given,
+              };
+            });
+          const received = detail.peerScores
+            .map((score) => score.received)
+            .filter((value) => value !== null && value !== undefined && value !== "");
+          detail.peerEvaluationAverage = received.length
+            ? received.reduce((sum, value) => sum + numeric(value), 0) / received.length
+            : 0;
+          detail.finalScore = numeric(detail.teamEvaluationAverage)
+            + numeric(detail.professorScore)
+            + numeric(detail.peerEvaluationAverage);
+          record[round] = detail.finalScore;
+        });
+      });
+    }
+
+    function buildRosterDraft() {
+      const draftDepartments = departments.map((name, index) => ({
+        key: `department-${index}`,
+        name,
+        originalName: name,
+      }));
+      const keyByName = new Map(draftDepartments.map((department) => [department.name, department.key]));
+      return {
+        departments: draftDepartments,
+        students: records.map((record, index) => ({
+          key: `student-${index}-${record.studentId}`,
+          originalStudentId: record.studentId,
+          departmentKey: keyByName.get(record.department) || "",
+          number: record.number,
+          name: record.name,
+          studentId: record.studentId,
+        })),
+      };
+    }
+
+    function captureRosterEditor() {
+      if (!rosterDraft) return;
+      rosterEditorBody.querySelectorAll("[data-department-name]").forEach((input) => {
+        const department = rosterDraft.departments.find((item) => item.key === input.dataset.departmentName);
+        if (department) department.name = input.value.trim();
+      });
+      rosterEditorBody.querySelectorAll("[data-roster-student]").forEach((row) => {
+        const student = rosterDraft.students.find((item) => item.key === row.dataset.rosterStudent);
+        if (!student) return;
+        row.querySelectorAll("[data-student-field]").forEach((input) => {
+          student[input.dataset.studentField] = input.value.trim();
+        });
+      });
+    }
+
+    function renderRosterEditor() {
+      const activeDraftDepartment = rosterDraft.departments.find(
+        (department) => department.key === rosterDepartmentKey
+      ) || rosterDraft.departments[0];
+      rosterDepartmentKey = activeDraftDepartment ? activeDraftDepartment.key : "";
+      const students = rosterDraft.students.filter(
+        (student) => student.departmentKey === rosterDepartmentKey
+      );
+
+      rosterEditorBody.innerHTML = `
+        <div class="roster-departments">
+          <section class="editor-section">
+            <div class="editor-section-head">
+              <h3>학과 목록</h3>
+              <button class="small-button" type="button" data-add-department>학과 추가</button>
+            </div>
+            <div class="department-list">
+              ${rosterDraft.departments.map((department) => `
+                <div class="department-row${department.key === rosterDepartmentKey ? " active" : ""}">
+                  ${textEditor(department.name, `data-department-name="${department.key}"`)}
+                  <button class="department-select-button" type="button" data-select-department="${department.key}">학생</button>
+                  <button class="small-button remove-button" type="button" data-delete-department="${department.key}">삭제</button>
+                </div>
+              `).join("") || '<p class="editor-note">학과를 추가하세요.</p>'}
+            </div>
+          </section>
+          <section class="editor-section">
+            <div class="editor-section-head">
+              <h3>${activeDraftDepartment ? activeDraftDepartment.name : "학생 목록"}</h3>
+              <button class="small-button" type="button" data-add-student${activeDraftDepartment ? "" : " disabled"}>학생 추가</button>
+            </div>
+            <div class="editor-table-wrap">
+              <table class="editor-table roster-table">
+                <thead><tr><th>번호</th><th>이름</th><th>학번</th><th>관리</th></tr></thead>
+                <tbody>
+                  ${students.map((student) => `
+                    <tr data-roster-student="${student.key}">
+                      <td>${textEditor(student.number, 'data-student-field="number"')}</td>
+                      <td>${textEditor(student.name, 'data-student-field="name"')}</td>
+                      <td>${textEditor(student.studentId, 'data-student-field="studentId"')}</td>
+                      <td><button class="small-button remove-button" type="button" data-delete-student="${student.key}">삭제</button></td>
+                    </tr>
+                  `).join("") || '<tr><td colspan="4">등록된 학생이 없습니다.</td></tr>'}
+                </tbody>
+              </table>
+            </div>
+          </section>
+        </div>
+      `;
+    }
+
+    function openRosterManager() {
+      rosterDraft = buildRosterDraft();
+      const activeDraftDepartment = rosterDraft.departments.find(
+        (department) => department.name === activeDepartment
+      );
+      rosterDepartmentKey = activeDraftDepartment
+        ? activeDraftDepartment.key
+        : rosterDraft.departments[0] && rosterDraft.departments[0].key;
+      renderRosterEditor();
+      rosterModalBackdrop.hidden = false;
+    }
+
+    function closeRosterManager() {
+      rosterModalBackdrop.hidden = true;
+      rosterDraft = null;
+      rosterDepartmentKey = "";
+    }
+
+    function addDepartmentToDraft() {
+      captureRosterEditor();
+      const index = rosterDraft.departments.length + 1;
+      const key = `new-department-${Date.now()}-${index}`;
+      rosterDraft.departments.push({
+        key,
+        name: `새 학과 ${index}`,
+        originalName: "",
+      });
+      rosterDepartmentKey = key;
+      renderRosterEditor();
+    }
+
+    function deleteDepartmentFromDraft(departmentKey) {
+      captureRosterEditor();
+      const department = rosterDraft.departments.find((item) => item.key === departmentKey);
+      if (!department) return;
+      if (!window.confirm(`${department.name} 학과와 소속 학생을 모두 삭제할까요?`)) return;
+      rosterDraft.departments = rosterDraft.departments.filter((item) => item.key !== departmentKey);
+      rosterDraft.students = rosterDraft.students.filter(
+        (student) => student.departmentKey !== departmentKey
+      );
+      rosterDepartmentKey = rosterDraft.departments[0] ? rosterDraft.departments[0].key : "";
+      renderRosterEditor();
+    }
+
+    function addStudentToDraft() {
+      captureRosterEditor();
+      if (!rosterDepartmentKey) return;
+      rosterDraft.students.push({
+        key: `new-student-${Date.now()}`,
+        originalStudentId: "",
+        departmentKey: rosterDepartmentKey,
+        number: "",
+        name: "",
+        studentId: "",
+      });
+      renderRosterEditor();
+    }
+
+    function deleteStudentFromDraft(studentKey) {
+      captureRosterEditor();
+      rosterDraft.students = rosterDraft.students.filter((student) => student.key !== studentKey);
+      renderRosterEditor();
+    }
+
+    function applyRosterChanges() {
+      captureRosterEditor();
+      const departmentNames = rosterDraft.departments.map((department) => department.name);
+      if (departmentNames.some((name) => !name)) {
+        showToast("학과 이름을 모두 입력하세요.");
+        return;
+      }
+      if (new Set(departmentNames).size !== departmentNames.length) {
+        showToast("학과 이름은 서로 달라야 합니다.");
+        return;
+      }
+      if (rosterDraft.students.some((student) => !student.name || !student.studentId)) {
+        showToast("학생 이름과 학번을 모두 입력하세요.");
+        return;
+      }
+      const studentIds = rosterDraft.students.map((student) => student.studentId);
+      if (new Set(studentIds).size !== studentIds.length) {
+        showToast("학번은 중복될 수 없습니다.");
+        return;
+      }
+      const studentNamesByDepartment = rosterDraft.students.map(
+        (student) => `${student.departmentKey}::${student.name}`
+      );
+      if (new Set(studentNamesByDepartment).size !== studentNamesByDepartment.length) {
+        showToast("같은 학과 안에서 학생 이름은 중복될 수 없습니다.");
+        return;
+      }
+
+      const oldById = new Map(records.map((record) => [record.studentId, record]));
+      const activeDepartmentDraft = rosterDraft.departments.find(
+        (department) => department.originalName === activeDepartment
+      );
+      const departmentByKey = new Map(
+        rosterDraft.departments.map((department) => [department.key, department.name])
+      );
+      const departmentDraftByKey = new Map(
+        rosterDraft.departments.map((department) => [department.key, department])
+      );
+      const nameChanges = new Map();
+      const newRecords = rosterDraft.students.map((student) => {
+        const department = departmentByKey.get(student.departmentKey);
+        const existing = oldById.get(student.originalStudentId);
+        if (existing) {
+          const updated = clone(existing);
+          if (existing.name !== student.name) nameChanges.set(existing.name, student.name);
+          updated.department = department;
+          updated.number = student.number;
+          updated.name = student.name;
+          updated.studentId = student.studentId;
+          return updated;
+        }
+        const departmentDraft = departmentDraftByKey.get(student.departmentKey);
+        return createStudentRecord(
+          department,
+          student.name,
+          student.studentId,
+          student.number,
+          departmentDraft && departmentDraft.originalName
+        );
+      });
+
+      records = newRecords;
+      departments = rosterDraft.departments.map((department) => department.name);
+      records.forEach((record) => {
+        ["pbl1", "pbl2"].forEach((round) => {
+          const detail = detailFor(record, round);
+          detail.teamMembers = (detail.teamMembers || [])
+            .map((name) => nameChanges.get(name) || name)
+            .filter((name) => records.some(
+              (student) => student.department === record.department && student.name === name
+            ));
+          (detail.peerScores || []).forEach((score) => {
+            score.name = nameChanges.get(score.name) || score.name;
+          });
+        });
+      });
+      departments.forEach(normalizePeerLists);
+      recalculateAll();
+      const preferredDepartment = activeDepartmentDraft
+        ? activeDepartmentDraft.name
+        : activeDepartment;
+      activeDepartment = departments.includes(preferredDepartment)
+        ? preferredDepartment
+        : departments[0] || "";
+      refreshChangedState();
+      renderDepartmentTabs();
+      renderRows();
+      closeRosterManager();
+      showToast("학과·학생 목록을 적용했습니다.");
+    }
+
+    function renderRows() {
+      const visible = filteredRecords();
+      gradeRows.innerHTML = visible.map((record) => `
+        <tr data-student-id="${record.studentId}" class="${changedIds.has(record.studentId) ? "changed" : ""}">
+          <td class="student-col">
+            <span class="student-name">${record.name}</span>
+            <span class="student-meta">${record.studentId} · ${record.number}번</span>
+          </td>
+          <td class="calculated pbl-cell" data-output="pbl1">${formatScore(record.pbl1)}</td>
+          <td class="calculated pbl-cell" data-output="pbl2">${formatScore(record.pbl2)}</td>
+          <td class="pbl-cell">${makeScoreInput(record, "bonus")}</td>
+          <td class="calculated pbl-cell" data-output="pblTotal">${formatScore(record.pblTotal)}</td>
+          <td class="exam-cell">${makeScoreInput(record, "finalExamRaw")}</td>
+          <td class="calculated exam-cell" data-output="finalExamWeighted">${formatScore(record.finalExamWeighted)}</td>
+          <td class="attendance-cell">${makeScoreInput(record, "attendanceScore")}</td>
+          <td class="calculated final-cell" data-output="finalScore">${formatScore(record.finalScore)}</td>
+          <td>${makeScoreInput(record, "inputScore")}</td>
+          <td>${makeGradeSelect(record)}</td>
+          <td class="calculated" data-output="rank">${formatScore(record.rank)}</td>
+          <td>
+            <button class="detail-button" type="button" data-open-detail="${record.studentId}">편집</button>
+            <span class="row-state">${changedIds.has(record.studentId) ? "수정" : "저장"}</span>
+          </td>
+        </tr>
+      `).join("");
+
+      emptyState.hidden = visible.length > 0;
+      gradeRows.closest("table").hidden = visible.length === 0;
+      visibleCount.textContent = visible.length;
+      changedCount.textContent = changedIds.size;
+      averageScore.textContent = visible.length
+        ? formatScore(visible.reduce((sum, record) => sum + numeric(record.finalScore), 0) / visible.length)
+        : "-";
+      departmentMeta.textContent = activeDepartment
+        ? `${activeDepartment} · ${records.filter((record) => record.department === activeDepartment).length}명`
+        : "학과 없음";
+    }
+
+    function renderDepartmentTabs() {
+      departmentTabs.replaceChildren(...departments.map((department) => {
+        const button = document.createElement("button");
+        button.type = "button";
+        button.textContent = department;
+        button.classList.toggle("active", department === activeDepartment);
+        button.addEventListener("click", () => {
+          activeDepartment = department;
+          renderDepartmentTabs();
+          renderRows();
+        });
+        return button;
+      }));
+      if (!departments.length) {
+        const empty = document.createElement("span");
+        empty.className = "editor-note";
+        empty.textContent = "학과·학생 관리에서 학과를 추가하세요.";
+        departmentTabs.appendChild(empty);
+      }
+    }
+
+    function refreshRowsInPlace() {
+      if (changedOnly.checked) {
+        renderRows();
+        return;
+      }
+
+      gradeRows.querySelectorAll("tr[data-student-id]").forEach((row) => {
+        const record = records.find((item) => item.studentId === row.dataset.studentId);
+        if (!record) return;
+        row.classList.toggle("changed", changedIds.has(record.studentId));
+        row.querySelector('[data-output="pbl1"]').textContent = formatScore(record.pbl1);
+        row.querySelector('[data-output="pbl2"]').textContent = formatScore(record.pbl2);
+        row.querySelector('[data-output="pblTotal"]').textContent = formatScore(record.pblTotal);
+        row.querySelector('[data-output="finalExamWeighted"]').textContent = formatScore(record.finalExamWeighted);
+        row.querySelector('[data-output="finalScore"]').textContent = formatScore(record.finalScore);
+        row.querySelector('[data-output="rank"]').textContent = formatScore(record.rank);
+        row.querySelector(".row-state").textContent = changedIds.has(record.studentId) ? "수정" : "저장";
+      });
+
+      const visible = filteredRecords();
+      changedCount.textContent = changedIds.size;
+      averageScore.textContent = visible.length
+        ? formatScore(visible.reduce((sum, record) => sum + numeric(record.finalScore), 0) / visible.length)
+        : "-";
+    }
+
+    function updateRecord(studentId, field, rawValue, input) {
+      const record = records.find((item) => item.studentId === studentId);
+      if (!record) return;
+
+      if (field === "grade") {
+        record.grade = rawValue;
+      } else {
+        const config = SCORE_FIELDS[field];
+        const value = Number(rawValue);
+        const valid = Number.isFinite(value) && value >= config.min && value <= config.max;
+        input.classList.toggle("invalid", !valid);
+        if (!valid) return;
+        record[field] = value;
+      }
+
+      recalculateAll();
+      if (field === "pbl1" || field === "pbl2") {
+        detailFor(record, field).finalScore = record[field];
+      } else if (field === "finalExamRaw") {
+        const exam = detailFor(record, "finalExam");
+        exam.totalScore = record.finalExamRaw;
+        exam.convertedScore = record.finalExamWeighted;
+      } else if (field === "attendanceScore") {
+        detailFor(record, "attendance").finalScore = record.attendanceScore;
+      }
+      records.forEach((item) => {
+        detailFor(item, "finalExam").rank = item.finalExamRank;
+      });
+      refreshChangedState();
+      refreshRowsInPlace();
+    }
+
+    function saveRecords() {
+      recalculateAll();
+      const payload = {
+        version: 2,
+        savedAt: new Date().toISOString(),
+        departments,
+        records: records.map(compactRecord),
+      };
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(payload));
+      baseline = snapshot(records);
+      baselineSignature = stateSignature();
+      refreshChangedState();
+      renderRows();
+      showToast("브라우저에 저장했습니다.");
+    }
+
+    function exportRecords() {
+      recalculateAll();
+      const payload = {
+        version: 2,
+        exportedAt: new Date().toISOString(),
+        departments,
+        records: records.map(compactRecord),
+      };
+      const blob = new Blob([JSON.stringify(payload, null, 2)], { type: "application/json" });
+      const link = document.createElement("a");
+      link.href = URL.createObjectURL(blob);
+      link.download = `데이터사이언스_최종성적_${new Date().toISOString().slice(0, 10)}.json`;
+      link.click();
+      URL.revokeObjectURL(link.href);
+      showToast("JSON 파일을 만들었습니다.");
+    }
+
+    async function importRecords(file) {
+      try {
+        const payload = JSON.parse(await file.text());
+        records = mergeSaved(originalRecords, payload);
+        departments = payload && Array.isArray(payload.departments)
+          ? payload.departments.filter(Boolean)
+          : [...new Set(records.map((record) => record.department))];
+        records.forEach((record) => {
+          if (record.department && !departments.includes(record.department)) {
+            departments.push(record.department);
+          }
+        });
+        activeDepartment = departments.includes(activeDepartment)
+          ? activeDepartment
+          : departments[0] || "";
+        recalculateAll();
+        refreshChangedState();
+        renderDepartmentTabs();
+        renderRows();
+        showToast("JSON 데이터를 불러왔습니다. 저장 버튼을 눌러 확정하세요.");
+      } catch (error) {
+        console.error(error);
+        showToast("JSON 파일을 읽지 못했습니다.");
+      } finally {
+        fileInput.value = "";
+      }
+    }
+
+    function resetRecords() {
+      if (!window.confirm("브라우저 저장값을 삭제하고 빈 상태로 되돌릴까요?")) {
+        return;
+      }
+      localStorage.removeItem(STORAGE_KEY);
+      records = clone(originalRecords);
+      departments = clone(originalDepartments);
+      recalculateAll();
+      baseline = snapshot(records);
+      baselineSignature = stateSignature();
+      activeDepartment = departments[0] || "";
+      refreshChangedState();
+      renderDepartmentTabs();
+      renderRows();
+      showToast("초기값으로 되돌렸습니다.");
+    }
+
+    function showToast(message) {
+      toast.textContent = message;
+      toast.classList.add("visible");
+      window.clearTimeout(toastTimer);
+      toastTimer = window.setTimeout(() => toast.classList.remove("visible"), 2200);
+    }
+
+    gradeRows.addEventListener("change", (event) => {
+      const input = event.target.closest("[data-field]");
+      const row = event.target.closest("tr[data-student-id]");
+      if (!input || !row) return;
+      updateRecord(row.dataset.studentId, input.dataset.field, input.value, input);
+    });
+    gradeRows.addEventListener("click", (event) => {
+      const button = event.target.closest("[data-open-detail]");
+      if (button) openDetailEditor(button.dataset.openDetail);
+    });
+    detailTabs.addEventListener("click", (event) => {
+      const button = event.target.closest("[data-detail-tab]");
+      if (!button || button.dataset.detailTab === activeDetailTab) return;
+      captureDetailPanel();
+      activeDetailTab = button.dataset.detailTab;
+      renderDetailPanel();
+    });
+    detailEditorBody.addEventListener("click", (event) => {
+      if (event.target.closest("[data-add-question]")) {
+        captureDetailPanel();
+        detailDraft.finalExam.questions.push({
+          label: String(detailDraft.finalExam.questions.length + 1),
+          score: 0,
+        });
+        renderDetailPanel();
+        return;
+      }
+      const removeQuestion = event.target.closest("[data-remove-question]");
+      if (removeQuestion) {
+        captureDetailPanel();
+        detailDraft.finalExam.questions.splice(Number(removeQuestion.dataset.removeQuestion), 1);
+        renderDetailPanel();
+        return;
+      }
+      if (event.target.closest("[data-add-attendance]")) {
+        captureDetailPanel();
+        detailDraft.attendance.entries.push({ date: "", status: "" });
+        renderDetailPanel();
+        return;
+      }
+      const removeAttendance = event.target.closest("[data-remove-attendance]");
+      if (removeAttendance) {
+        captureDetailPanel();
+        detailDraft.attendance.entries.splice(Number(removeAttendance.dataset.removeAttendance), 1);
+        renderDetailPanel();
+      }
+    });
+    applyDetailButton.addEventListener("click", applyDetailChanges);
+    rosterManagerButton.addEventListener("click", openRosterManager);
+    rosterEditorBody.addEventListener("click", (event) => {
+      if (event.target.closest("[data-add-department]")) {
+        addDepartmentToDraft();
+        return;
+      }
+      const selectDepartment = event.target.closest("[data-select-department]");
+      if (selectDepartment) {
+        captureRosterEditor();
+        rosterDepartmentKey = selectDepartment.dataset.selectDepartment;
+        renderRosterEditor();
+        return;
+      }
+      const deleteDepartment = event.target.closest("[data-delete-department]");
+      if (deleteDepartment) {
+        deleteDepartmentFromDraft(deleteDepartment.dataset.deleteDepartment);
+        return;
+      }
+      if (event.target.closest("[data-add-student]")) {
+        addStudentToDraft();
+        return;
+      }
+      const deleteStudent = event.target.closest("[data-delete-student]");
+      if (deleteStudent) deleteStudentFromDraft(deleteStudent.dataset.deleteStudent);
+    });
+    applyRosterButton.addEventListener("click", applyRosterChanges);
+    teamManagerButton.addEventListener("click", openTeamManager);
+    teamRoundTabs.addEventListener("click", (event) => {
+      const button = event.target.closest("[data-team-round]");
+      if (!button || button.dataset.teamRound === activeTeamRound) return;
+      captureTeamEditor();
+      activeTeamRound = button.dataset.teamRound;
+      renderTeamEditor();
+    });
+    teamEditorBody.addEventListener("click", (event) => {
+      if (event.target.closest("[data-add-team]")) {
+        addTeamToDraft();
+        return;
+      }
+      const deleteButton = event.target.closest("[data-delete-team]");
+      if (deleteButton) deleteTeamFromDraft(deleteButton.dataset.deleteTeam);
+    });
+    applyTeamsButton.addEventListener("click", applyTeamChanges);
+    document.addEventListener("click", (event) => {
+      const closeButton = event.target.closest("[data-close-modal]");
+      if (!closeButton) return;
+      if (closeButton.dataset.closeModal === "detail") closeDetailEditor();
+      if (closeButton.dataset.closeModal === "team") closeTeamManager();
+      if (closeButton.dataset.closeModal === "roster") closeRosterManager();
+    });
+    document.addEventListener("keydown", (event) => {
+      if (event.key !== "Escape") return;
+      if (!detailModalBackdrop.hidden) closeDetailEditor();
+      if (!teamModalBackdrop.hidden) closeTeamManager();
+      if (!rosterModalBackdrop.hidden) closeRosterManager();
+    });
+
+    searchInput.addEventListener("input", renderRows);
+    changedOnly.addEventListener("change", renderRows);
+    saveButton.addEventListener("click", saveRecords);
+    exportButton.addEventListener("click", exportRecords);
+    importButton.addEventListener("click", () => fileInput.click());
+    resetButton.addEventListener("click", resetRecords);
+    fileInput.addEventListener("change", () => {
+      const [file] = fileInput.files;
+      if (file) importRecords(file);
+    });
+    window.addEventListener("beforeunload", (event) => {
+      if (stateSignature() === baselineSignature) return;
+      event.preventDefault();
+      event.returnValue = "";
+    });
+
+    refreshChangedState();
+    renderDepartmentTabs();
+    renderRows();
+    const initialParams = new URLSearchParams(window.location.search);
+    if (initialParams.get("editor") === "roster") {
+      openRosterManager();
+    } else if (initialParams.get("editor") === "teams") {
+      openTeamManager();
+      const requestedTeamTab = initialParams.get("tab");
+      if (["composition", "pbl1", "pbl2"].includes(requestedTeamTab)) {
+        activeTeamRound = requestedTeamTab;
+        renderTeamEditor();
+      }
+    } else if (initialParams.get("editor") === "detail") {
+      const studentId = initialParams.get("student");
+      if (studentId && records.some((record) => record.studentId === studentId)) {
+        const student = records.find((record) => record.studentId === studentId);
+        activeDepartment = student.department;
+        renderDepartmentTabs();
+        renderRows();
+        openDetailEditor(studentId);
+        const requestedTab = initialParams.get("tab");
+        if (["pbl1", "pbl2", "finalExam", "attendance"].includes(requestedTab)) {
+          activeDetailTab = requestedTab;
+          renderDetailPanel();
+        }
+      }
+    }
+  </script>
+</body>
+</html>
