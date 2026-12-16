@@ -460,6 +460,10 @@
       border-bottom: 0;
     }
 
+    .roster-modal .modal-footer {
+      flex-wrap: wrap;
+    }
+
     .modal-title {
       margin: 0;
       font-size: 18px;
@@ -825,12 +829,14 @@
       <header class="modal-header">
         <div>
           <h2 class="modal-title" id="rosterModalTitle">학과·학생 관리</h2>
-          <p class="modal-subtitle">학과별 학생 명단은 서로 독립적으로 관리됩니다.</p>
+          <p class="modal-subtitle" id="rosterImportStatus" role="status"></p>
         </div>
         <button type="button" data-close-modal="roster">닫기</button>
       </header>
       <div class="modal-body" id="rosterEditorBody"></div>
       <footer class="modal-footer">
+        <button type="button" id="rosterImportButton">엑셀 명단 불러오기</button>
+        <input id="rosterFileInput" type="file" accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" hidden>
         <button type="button" data-close-modal="roster">취소</button>
         <button class="primary" type="button" id="applyRosterButton">학과·학생 적용</button>
       </footer>
@@ -840,6 +846,7 @@
   <div class="toast" id="toast" role="status"></div>
   <script id="entry-data" type="application/json">[]</script>
   <script id="department-data" type="application/json">[]</script>
+  <script src="vendor/xlsx-0.20.3.mini.min.js"></script>
   <script>
     const STORAGE_KEY = "datascience-final-grades-v1";
     const EDITABLE_KEYS = [
@@ -894,6 +901,9 @@
     const rosterModalBackdrop = document.getElementById("rosterModalBackdrop");
     const rosterEditorBody = document.getElementById("rosterEditorBody");
     const applyRosterButton = document.getElementById("applyRosterButton");
+    const rosterImportButton = document.getElementById("rosterImportButton");
+    const rosterFileInput = document.getElementById("rosterFileInput");
+    const rosterImportStatus = document.getElementById("rosterImportStatus");
 
     const loadedState = loadState();
     let records = loadedState.records;
@@ -910,6 +920,8 @@
     let teamDraft = null;
     let rosterDraft = null;
     let rosterDepartmentKey = "";
+    let nextImportedDepartment = 0;
+    let nextImportedStudent = 0;
 
     function clone(value) {
       return JSON.parse(JSON.stringify(value));
@@ -1046,7 +1058,7 @@
 
     function makeScoreInput(record, key) {
       const config = SCORE_FIELDS[key];
-      return `<input class="score-input" type="number" data-field="${key}" value="${numeric(record[key])}" min="${config.min}" max="${config.max}" step="${config.step}" aria-label="${record.name} ${key}">`;
+      return `<input class="score-input" type="number" data-field="${key}" value="${numeric(record[key])}" min="${config.min}" max="${config.max}" step="${config.step}" aria-label="${escapeHtml(record.name)} ${key}">`;
     }
 
     function makeGradeSelect(record) {
@@ -1054,7 +1066,7 @@
         const label = grade || "선택";
         return `<option value="${grade}"${record.grade === grade ? " selected" : ""}>${label}</option>`;
       }).join("");
-      return `<select class="grade-input" data-field="grade" aria-label="${record.name} 등급">${options}</select>`;
+      return `<select class="grade-input" data-field="grade" aria-label="${escapeHtml(record.name)} 등급">${options}</select>`;
     }
 
     function scoreEditor(value, attributes = "") {
@@ -1062,9 +1074,14 @@
       return `<input class="inline-input" type="number" value="${displayValue}" step="0.001" ${attributes}>`;
     }
 
+    function escapeHtml(value) {
+      return String(value == null ? "" : value).replace(/[&<>"']/g, (character) => ({
+        "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;",
+      })[character]);
+    }
+
     function textEditor(value, attributes = "") {
-      const displayValue = value === null || value === undefined ? "" : String(value);
-      return `<input class="inline-input" type="text" value="${displayValue.replace(/"/g, "&quot;")}" ${attributes}>`;
+      return `<input class="inline-input" type="text" value="${escapeHtml(value)}" ${attributes}>`;
     }
 
     function detailFor(record, key) {
@@ -1153,7 +1170,7 @@
                 <tbody>
                   ${(detail.peerScores || []).map((score, index) => `
                     <tr data-peer-score-index="${index}">
-                      <td class="name-cell">${score.name}</td>
+                      <td class="name-cell">${escapeHtml(score.name)}</td>
                       <td>${scoreEditor(score.received, 'data-peer-score-field="received"')}</td>
                       <td>${scoreEditor(score.given, 'data-peer-score-field="given"')}</td>
                     </tr>
@@ -1531,10 +1548,10 @@
               <tbody>
                 ${departmentRecords.map((record) => `
                   <tr>
-                    <td>${record.name}</td>
-                    <td>${record.studentId}</td>
+                    <td>${escapeHtml(record.name)}</td>
+                    <td>${escapeHtml(record.studentId)}</td>
                     <td>
-                      <select class="inline-input" data-member-team="${record.studentId}">
+                      <select class="inline-input" data-member-team="${escapeHtml(record.studentId)}">
                         ${optionHtml(teamDraft.assignments[record.studentId])}
                       </select>
                     </td>
@@ -1910,7 +1927,7 @@
           </section>
           <section class="editor-section">
             <div class="editor-section-head">
-              <h3>${activeDraftDepartment ? activeDraftDepartment.name : "학생 목록"}</h3>
+              <h3>${activeDraftDepartment ? escapeHtml(activeDraftDepartment.name) : "학생 목록"}</h3>
               <button class="small-button" type="button" data-add-student${activeDraftDepartment ? "" : " disabled"}>학생 추가</button>
             </div>
             <div class="editor-table-wrap">
@@ -1918,11 +1935,11 @@
                 <thead><tr><th>번호</th><th>이름</th><th>학번</th><th>관리</th></tr></thead>
                 <tbody>
                   ${students.map((student) => `
-                    <tr data-roster-student="${student.key}">
+                    <tr data-roster-student="${escapeHtml(student.key)}">
                       <td>${textEditor(student.number, 'data-student-field="number"')}</td>
                       <td>${textEditor(student.name, 'data-student-field="name"')}</td>
                       <td>${textEditor(student.studentId, 'data-student-field="studentId"')}</td>
-                      <td><button class="small-button remove-button" type="button" data-delete-student="${student.key}">삭제</button></td>
+                      <td><button class="small-button remove-button" type="button" data-delete-student="${escapeHtml(student.key)}">삭제</button></td>
                     </tr>
                   `).join("") || '<tr><td colspan="4">등록된 학생이 없습니다.</td></tr>'}
                 </tbody>
@@ -1935,6 +1952,7 @@
 
     function openRosterManager() {
       rosterDraft = buildRosterDraft();
+      rosterImportStatus.textContent = "엑셀의 순번·이름·학번·학과 열로 학생을 추가할 수 있습니다.";
       const activeDraftDepartment = rosterDraft.departments.find(
         (department) => department.name === activeDepartment
       );
@@ -1989,6 +2007,127 @@
         studentId: "",
       });
       renderRosterEditor();
+    }
+
+    function readRosterWorkbook(data) {
+      const cellText = (value) => String(value == null ? "" : value).trim();
+      const workbook = XLSX.read(data);
+
+      for (const sheetName of workbook.SheetNames) {
+        const rows = XLSX.utils.sheet_to_json(workbook.Sheets[sheetName], {
+          header: 1,
+          raw: false,
+          blankrows: false,
+        });
+        const headerIndex = rows.findIndex((row) => {
+          const labels = row.map(cellText);
+          return labels.includes("이름") && labels.includes("학번") && labels.includes("학과");
+        });
+        if (headerIndex < 0) continue;
+
+        const headers = rows[headerIndex].map(cellText);
+        const numberColumn = headers.indexOf("순번");
+        const nameColumn = headers.indexOf("이름");
+        const idColumn = headers.indexOf("학번");
+        const departmentColumn = headers.indexOf("학과");
+        return rows.slice(headerIndex + 1).map((row) => ({
+          number: cellText(row[numberColumn]),
+          name: cellText(row[nameColumn]).replace(/\s+\/\s+.+\([^()]*#+[^()]*\)$/, "").trim(),
+          studentId: cellText(row[idColumn]),
+          department: cellText(row[departmentColumn]),
+        })).filter(({ name, studentId, department }) => name || studentId || department);
+      }
+      return null;
+    }
+
+    function addImportedStudents(imported) {
+      captureRosterEditor();
+      const departmentsByName = new Map(rosterDraft.departments.map((item) => [item.name, item]));
+      const studentIds = new Set(records.map((record) => String(record.studentId)));
+      const namesByDepartment = new Map(
+        rosterDraft.departments.map((item) => [item.key, new Set()])
+      );
+      for (const student of rosterDraft.students) {
+        studentIds.add(String(student.studentId));
+        const names = namesByDepartment.get(student.departmentKey);
+        if (names) names.add(student.name);
+      }
+
+      let added = 0;
+      let duplicates = 0;
+      let nameConflicts = 0;
+      let invalid = 0;
+      for (const student of imported) {
+        if (!student.name || !/^\d+$/.test(student.studentId) || !student.department) {
+          invalid += 1;
+          continue;
+        }
+        if (studentIds.has(student.studentId)) {
+          duplicates += 1;
+          continue;
+        }
+
+        let department = departmentsByName.get(student.department);
+        if (!department) {
+          department = {
+            key: `imported-department-${nextImportedDepartment++}`,
+            name: student.department,
+            originalName: "",
+          };
+          rosterDraft.departments.push(department);
+          departmentsByName.set(department.name, department);
+          namesByDepartment.set(department.key, new Set());
+        }
+        const names = namesByDepartment.get(department.key);
+        if (names.has(student.name)) {
+          nameConflicts += 1;
+          continue;
+        }
+        rosterDraft.students.push({
+          key: `imported-student-${nextImportedStudent++}`,
+          originalStudentId: "",
+          departmentKey: department.key,
+          number: student.number,
+          name: student.name,
+          studentId: student.studentId,
+        });
+        studentIds.add(student.studentId);
+        names.add(student.name);
+        if (added === 0) rosterDepartmentKey = department.key;
+        added += 1;
+      }
+      renderRosterEditor();
+      rosterImportStatus.textContent = [
+        `${added}명 추가`,
+        duplicates ? `중복 학번 ${duplicates}명 제외` : "",
+        nameConflicts ? `같은 학과의 중복 이름 ${nameConflicts}명 제외` : "",
+        invalid ? `필수 정보가 없거나 학번이 숫자가 아닌 ${invalid}행 제외` : "",
+        added ? "확인 후 ‘학과·학생 적용’을 누르세요." : "",
+      ].filter(Boolean).join(" · ");
+    }
+
+    async function importRosterFile(file) {
+      const draft = rosterDraft;
+      if (!draft) return;
+      rosterImportButton.disabled = true;
+      rosterImportStatus.textContent = "엑셀 명단을 읽는 중입니다.";
+      try {
+        const data = await file.arrayBuffer();
+        if (rosterDraft !== draft) return;
+        const imported = readRosterWorkbook(data);
+        if (imported === null) {
+          rosterImportStatus.textContent = "이름·학번·학과 열이 있는 명단을 찾지 못했습니다.";
+        } else if (!imported.length) {
+          rosterImportStatus.textContent = "엑셀에 추가할 학생이 없습니다.";
+        } else {
+          addImportedStudents(imported);
+        }
+      } catch {
+        rosterImportStatus.textContent = "엑셀 파일을 읽지 못했습니다. .xlsx 파일인지 확인하세요.";
+      } finally {
+        rosterImportButton.disabled = false;
+        rosterFileInput.value = "";
+      }
     }
 
     function deleteStudentFromDraft(studentKey) {
@@ -2091,10 +2230,10 @@
     function renderRows() {
       const visible = filteredRecords();
       gradeRows.innerHTML = visible.map((record) => `
-        <tr data-student-id="${record.studentId}" class="${changedIds.has(record.studentId) ? "changed" : ""}">
+        <tr data-student-id="${escapeHtml(record.studentId)}" class="${changedIds.has(record.studentId) ? "changed" : ""}">
           <td class="student-col">
-            <span class="student-name">${record.name}</span>
-            <span class="student-meta">${record.studentId} · ${record.number}번</span>
+            <span class="student-name">${escapeHtml(record.name)}</span>
+            <span class="student-meta">${escapeHtml(record.studentId)} · ${escapeHtml(record.number)}번</span>
           </td>
           <td class="calculated pbl-cell" data-output="pbl1">${formatScore(record.pbl1)}</td>
           <td class="calculated pbl-cell" data-output="pbl2">${formatScore(record.pbl2)}</td>
@@ -2108,7 +2247,7 @@
           <td>${makeGradeSelect(record)}</td>
           <td class="calculated" data-output="rank">${formatScore(record.rank)}</td>
           <td>
-            <button class="detail-button" type="button" data-open-detail="${record.studentId}">편집</button>
+            <button class="detail-button" type="button" data-open-detail="${escapeHtml(record.studentId)}">편집</button>
             <span class="row-state">${changedIds.has(record.studentId) ? "수정" : "저장"}</span>
           </td>
         </tr>
@@ -2364,6 +2503,11 @@
       if (deleteStudent) deleteStudentFromDraft(deleteStudent.dataset.deleteStudent);
     });
     applyRosterButton.addEventListener("click", applyRosterChanges);
+    rosterImportButton.addEventListener("click", () => rosterFileInput.click());
+    rosterFileInput.addEventListener("change", () => {
+      const [file] = rosterFileInput.files;
+      if (file) importRosterFile(file);
+    });
     teamManagerButton.addEventListener("click", openTeamManager);
     teamRoundTabs.addEventListener("click", (event) => {
       const button = event.target.closest("[data-team-round]");
