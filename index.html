@@ -464,6 +464,22 @@
       flex-wrap: wrap;
     }
 
+    .roster-import-department {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      white-space: nowrap;
+    }
+
+    .roster-import-department input {
+      width: min(180px, 42vw);
+    }
+
+    .roster-import-department input:focus-visible {
+      outline: 2px solid var(--ink);
+      outline-offset: 2px;
+    }
+
     .modal-title {
       margin: 0;
       font-size: 18px;
@@ -835,6 +851,10 @@
       </header>
       <div class="modal-body" id="rosterEditorBody"></div>
       <footer class="modal-footer">
+        <label class="roster-import-department">
+          설강 학과
+          <input class="inline-input" id="rosterImportDepartment" type="text">
+        </label>
         <button type="button" id="rosterImportButton">엑셀 명단 불러오기</button>
         <input id="rosterFileInput" type="file" accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" hidden>
         <button type="button" data-close-modal="roster">취소</button>
@@ -901,6 +921,7 @@
     const rosterModalBackdrop = document.getElementById("rosterModalBackdrop");
     const rosterEditorBody = document.getElementById("rosterEditorBody");
     const applyRosterButton = document.getElementById("applyRosterButton");
+    const rosterImportDepartment = document.getElementById("rosterImportDepartment");
     const rosterImportButton = document.getElementById("rosterImportButton");
     const rosterFileInput = document.getElementById("rosterFileInput");
     const rosterImportStatus = document.getElementById("rosterImportStatus");
@@ -1912,7 +1933,7 @@
         <div class="roster-departments">
           <section class="editor-section">
             <div class="editor-section-head">
-              <h3>학과 목록</h3>
+              <h3>설강 학과 목록</h3>
               <button class="small-button" type="button" data-add-department>학과 추가</button>
             </div>
             <div class="department-list">
@@ -1952,7 +1973,8 @@
 
     function openRosterManager() {
       rosterDraft = buildRosterDraft();
-      rosterImportStatus.textContent = "엑셀의 순번·이름·학번·학과 열로 학생을 추가할 수 있습니다.";
+      rosterImportDepartment.value = "";
+      rosterImportStatus.textContent = "설강 학과를 입력하면 엑셀 명단의 학생을 해당 학과에 일괄 추가합니다.";
       const activeDraftDepartment = rosterDraft.departments.find(
         (department) => department.name === activeDepartment
       );
@@ -2021,7 +2043,7 @@
         });
         const headerIndex = rows.findIndex((row) => {
           const labels = row.map(cellText);
-          return labels.includes("이름") && labels.includes("학번") && labels.includes("학과");
+          return labels.includes("이름") && labels.includes("학번");
         });
         if (headerIndex < 0) continue;
 
@@ -2029,28 +2051,23 @@
         const numberColumn = headers.indexOf("순번");
         const nameColumn = headers.indexOf("이름");
         const idColumn = headers.indexOf("학번");
-        const departmentColumn = headers.indexOf("학과");
         return rows.slice(headerIndex + 1).map((row) => ({
           number: cellText(row[numberColumn]),
           name: cellText(row[nameColumn]).replace(/\s+\/\s+.+\([^()]*#+[^()]*\)$/, "").trim(),
           studentId: cellText(row[idColumn]),
-          department: cellText(row[departmentColumn]),
-        })).filter(({ name, studentId, department }) => name || studentId || department);
+        })).filter(({ name, studentId }) => name || studentId);
       }
       return null;
     }
 
-    function addImportedStudents(imported) {
+    function addImportedStudents(imported, departmentName) {
       captureRosterEditor();
-      const departmentsByName = new Map(rosterDraft.departments.map((item) => [item.name, item]));
+      let department = rosterDraft.departments.find((item) => item.name === departmentName);
       const studentIds = new Set(records.map((record) => String(record.studentId)));
-      const namesByDepartment = new Map(
-        rosterDraft.departments.map((item) => [item.key, new Set()])
-      );
+      const names = new Set();
       for (const student of rosterDraft.students) {
         studentIds.add(String(student.studentId));
-        const names = namesByDepartment.get(student.departmentKey);
-        if (names) names.add(student.name);
+        if (department && student.departmentKey === department.key) names.add(student.name);
       }
 
       let added = 0;
@@ -2058,7 +2075,7 @@
       let nameConflicts = 0;
       let invalid = 0;
       for (const student of imported) {
-        if (!student.name || !/^\d+$/.test(student.studentId) || !student.department) {
+        if (!student.name || !/^\d+$/.test(student.studentId)) {
           invalid += 1;
           continue;
         }
@@ -2067,21 +2084,17 @@
           continue;
         }
 
-        let department = departmentsByName.get(student.department);
-        if (!department) {
-          department = {
-            key: `imported-department-${nextImportedDepartment++}`,
-            name: student.department,
-            originalName: "",
-          };
-          rosterDraft.departments.push(department);
-          departmentsByName.set(department.name, department);
-          namesByDepartment.set(department.key, new Set());
-        }
-        const names = namesByDepartment.get(department.key);
         if (names.has(student.name)) {
           nameConflicts += 1;
           continue;
+        }
+        if (!department) {
+          department = {
+            key: `imported-department-${nextImportedDepartment++}`,
+            name: departmentName,
+            originalName: "",
+          };
+          rosterDraft.departments.push(department);
         }
         rosterDraft.students.push({
           key: `imported-student-${nextImportedStudent++}`,
@@ -2098,7 +2111,7 @@
       }
       renderRosterEditor();
       rosterImportStatus.textContent = [
-        `${added}명 추가`,
+        `${departmentName}에 ${added}명 추가`,
         duplicates ? `중복 학번 ${duplicates}명 제외` : "",
         nameConflicts ? `같은 학과의 중복 이름 ${nameConflicts}명 제외` : "",
         invalid ? `필수 정보가 없거나 학번이 숫자가 아닌 ${invalid}행 제외` : "",
@@ -2106,7 +2119,16 @@
       ].filter(Boolean).join(" · ");
     }
 
-    async function importRosterFile(file) {
+    function readRosterDepartment() {
+      const departmentName = rosterImportDepartment.value.trim();
+      if (!departmentName) {
+        rosterImportStatus.textContent = "설강 학과를 먼저 입력하세요.";
+        rosterImportDepartment.focus();
+      }
+      return departmentName;
+    }
+
+    async function importRosterFile(file, departmentName) {
       const draft = rosterDraft;
       if (!draft) return;
       rosterImportButton.disabled = true;
@@ -2116,11 +2138,11 @@
         if (rosterDraft !== draft) return;
         const imported = readRosterWorkbook(data);
         if (imported === null) {
-          rosterImportStatus.textContent = "이름·학번·학과 열이 있는 명단을 찾지 못했습니다.";
+          rosterImportStatus.textContent = "이름·학번 열이 있는 명단을 찾지 못했습니다.";
         } else if (!imported.length) {
           rosterImportStatus.textContent = "엑셀에 추가할 학생이 없습니다.";
         } else {
-          addImportedStudents(imported);
+          addImportedStudents(imported, departmentName);
         }
       } catch {
         rosterImportStatus.textContent = "엑셀 파일을 읽지 못했습니다. .xlsx 파일인지 확인하세요.";
@@ -2503,10 +2525,15 @@
       if (deleteStudent) deleteStudentFromDraft(deleteStudent.dataset.deleteStudent);
     });
     applyRosterButton.addEventListener("click", applyRosterChanges);
-    rosterImportButton.addEventListener("click", () => rosterFileInput.click());
+    rosterImportButton.addEventListener("click", () => {
+      if (readRosterDepartment()) rosterFileInput.click();
+    });
     rosterFileInput.addEventListener("change", () => {
       const [file] = rosterFileInput.files;
-      if (file) importRosterFile(file);
+      if (!file) return;
+      const departmentName = readRosterDepartment();
+      if (departmentName) importRosterFile(file, departmentName);
+      else rosterFileInput.value = "";
     });
     teamManagerButton.addEventListener("click", openTeamManager);
     teamRoundTabs.addEventListener("click", (event) => {
